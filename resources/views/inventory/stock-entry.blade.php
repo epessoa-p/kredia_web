@@ -50,7 +50,7 @@
                         <div class="pe-step-head">
                             <span class="pe-step-num">1</span>
                             <div>
-                                <h6 class="mb-0 fw-bold">¿En qué sucursal entra?</h6>
+                                <h6 class="mb-0 fw-semibold">¿En qué sucursal entra?</h6>
                                 <small class="text-muted">El producto queda en el almacén de esa sucursal.</small>
                             </div>
                         </div>
@@ -86,7 +86,7 @@
                         <div class="pe-step-head">
                             <span class="pe-step-num">2</span>
                             <div>
-                                <h6 class="mb-0 fw-bold">¿Qué es?</h6>
+                                <h6 class="mb-0 fw-semibold">¿Qué es?</h6>
                                 <small class="text-muted">Según la categoría se piden sus datos (vehículo, joya, garrafa o artículo).</small>
                             </div>
                         </div>
@@ -116,7 +116,7 @@
                         <div class="pe-step-head">
                             <span class="pe-step-num">3</span>
                             <div>
-                                <h6 class="mb-0 fw-bold">Datos del producto</h6>
+                                <h6 class="mb-0 fw-semibold">Datos del producto</h6>
                                 <small class="text-muted">Mientras más datos, más fácil identificarlo y venderlo.</small>
                             </div>
                         </div>
@@ -230,7 +230,7 @@
                         <div class="pe-step-head">
                             <span class="pe-step-num">4</span>
                             <div>
-                                <h6 class="mb-0 fw-bold">Valores</h6>
+                                <h6 class="mb-0 fw-semibold">Valores</h6>
                                 <small class="text-muted">El costo es lo que se pagó por el artículo; el precio, a cuánto se venderá.</small>
                             </div>
                         </div>
@@ -266,7 +266,7 @@
                         <div class="pe-step-head">
                             <span class="pe-step-num">5</span>
                             <div>
-                                <h6 class="mb-0 fw-bold">Fotos <span class="text-muted fw-normal small">(opcional)</span></h6>
+                                <h6 class="mb-0 fw-semibold">Fotos <span class="text-muted fw-normal small">(opcional)</span></h6>
                                 <small class="text-muted">Del estado actual del artículo. Hasta 20 fotos (JPG, PNG o WebP, 5 MB cada una).</small>
                             </div>
                         </div>
@@ -279,7 +279,7 @@
                         <div id="pe-panel-upload">
                             <div id="pe-dropzone" class="pe-dropzone" role="button" tabindex="0">
                                 <div class="pe-dz-icon"><i class="bi bi-cloud-arrow-up"></i></div>
-                                <div class="fw-bold small">Arrastra las fotos aquí</div>
+                                <div class="fw-semibold small">Arrastra las fotos aquí</div>
                                 <div class="text-muted small">o haz clic para elegirlas</div>
                                 <small id="pe-image-count" class="text-muted d-block mt-1">Sin fotos</small>
                             </div>
@@ -305,7 +305,7 @@
                     <div class="card-body py-2">
                         <button type="button" class="pe-more-toggle {{ $moreOpen ? '' : 'collapsed' }}" data-bs-toggle="collapse" data-bs-target="#pe-more" aria-expanded="{{ $moreOpen ? 'true' : 'false' }}">
                             <span class="pe-step-num">6</span>
-                            <span class="fw-bold small">Más detalles</span>
+                            <span class="fw-semibold small">Más detalles</span>
                             <span class="text-muted small d-none d-sm-inline">— fecha, referencia y notas (opcional)</span>
                             <i class="bi bi-chevron-down ms-auto pe-chevron"></i>
                         </button>
@@ -342,7 +342,7 @@
             <div class="col-lg-4">
                 <aside class="card border-0 shadow-sm pe-summary">
                     <div class="card-body">
-                        <h6 class="fw-bold mb-3"><i class="bi bi-receipt me-1"></i> Resumen</h6>
+                        <h6 class="fw-semibold mb-3"><i class="bi bi-receipt me-1"></i> Resumen</h6>
                         <dl class="pe-sum-list mb-3">
                             <dt>Sucursal</dt><dd id="sum-branch" class="text-muted">—</dd>
                             <dt>Categoría</dt><dd id="sum-category" class="text-muted">—</dd>

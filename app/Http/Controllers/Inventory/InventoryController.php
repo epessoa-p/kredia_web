@@ -247,14 +247,14 @@ class InventoryController extends Controller
             if ($retainedCount > 0) {
                 $rowsOut[] = $makeRow([
                     'qty' => $retainedCount, 'state' => 'retained',
-                    'state_label' => 'En prestamo', 'state_color' => 'info',
+                    'state_label' => 'En préstamo', 'state_color' => 'info',
                     'retained_count' => $retainedCount,
                 ]);
             }
             if ($storedCount > 0) {
                 $rowsOut[] = $makeRow([
                     'qty' => $storedCount, 'state' => 'stored',
-                    'state_label' => 'En retencion', 'state_color' => 'warning',
+                    'state_label' => 'En retención', 'state_color' => 'warning',
                     'stored_count' => $storedCount,
                 ]);
             }
