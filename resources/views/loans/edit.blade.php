@@ -4,7 +4,8 @@
 
 @section('page')
 @php
-    $categoryId   = (int) $loan->credit_category_id;
+    // Diseño del formulario de la prenda (1 vehículo, 2 joya, 3 garrafa, 4 artículo) según el tipo de la categoría.
+    $categoryId   = \App\Models\CreditCategory::layoutFor($loan->credit_category_id);
     $lockInterest = in_array($categoryId, [3, 4]);
     $product      = $loan->product;
 @endphp

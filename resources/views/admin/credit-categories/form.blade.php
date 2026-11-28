@@ -63,6 +63,15 @@
                         <label class="form-label">Color</label>
                         <input type="color" name="color" id="cat-color" class="form-control form-control-color" value="{{ old('color', $creditCategory?->color ?? '#3B82F6') }}" title="Selecciona color">
                     </div>
+                    {{-- Qué datos se piden de la prenda al empeñar/comprar en esta categoría --}}
+                    <div class="col-md-6">
+                        <label class="form-label" for="form_type">Datos de la prenda</label>
+                        <select id="form_type" name="form_type" class="form-select form-select-sm">
+                            @foreach(\App\Models\CreditCategory::FORM_TYPE_LABELS as $type => $label)
+                                <option value="{{ $type }}" @selected(old('form_type', $creditCategory?->form_type ?? 'article') === $type)>{{ $label }}</option>
+                            @endforeach
+                        </select>
+                    </div>
                     <div class="col-md-3">
                         <label class="form-label d-block">Vista previa</label>
                         <div class="cat-preview" id="cat-preview">

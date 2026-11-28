@@ -73,7 +73,7 @@ El color del ícono sale automáticamente del módulo (`config/menu.php`).
 | Compras | `#dc2626` | `.mod-purchases` |
 | Catálogos | `#0d9488` | `.mod-catalogs` |
 | Reportes | `#4f46e5` | `.mod-reports` |
-| Capital | `#059669` | `.mod-capital` |
+| Finanzas (gastos, cuentas, proveedores) | `#b45309` | `.mod-finance` |
 | Administración | `#475569` | `.mod-admin` |
 
 Dentro de una página: `var(--mod-color)`, `var(--mod-bg)`, `.text-mod`, `.bg-mod-soft`.
@@ -89,3 +89,38 @@ Dentro de una página: `var(--mod-color)`, `var(--mod-bg)`, `.text-mod`, `.bg-mo
 
 Se define una sola vez en `config/menu.php` (escritorio y celular usan `layouts/partials/sidebar-menu.blade.php`).
 Para agregar una opción: añadir el ítem con `route`, `icon`, `module` y `permission`.
+
+## 7. Pestañas y avisos
+
+```blade
+{{-- Pestañas en la misma página --}}
+<x-tabs id="cli" :tabs="['datos' => 'Datos', 'prestamos' => ['label' => 'Préstamos', 'icon' => 'cash-coin', 'badge' => 3]]" active="datos" />
+<div class="tab-content">
+    <div class="tab-pane fade show active" id="cli-datos">…</div>
+    <div class="tab-pane fade" id="cli-prestamos">…</div>
+</div>
+
+{{-- Pestañas que son enlaces --}}
+<x-tabs :tabs="['hoy' => ['label' => 'Hoy', 'href' => route('…')]]" :active="$tab" />
+
+{{-- Avisos de color: info · success · warning · danger · module · muted --}}
+<x-callout tone="warning" title="Caja cerrada">Debes aperturar una caja antes de cobrar.</x-callout>
+```
+
+No usar cajas de aviso con `style="background:#…"`; si un JS las muestra u oculta, usar `class="k-callout tone-…"` con su `id`.
+
+## 8. Marca
+
+- Logo vectorial SIN letras: `public/brand/kredia-mark.svg` (pila de monedas de oro con un retoño verde = el dinero que crece). `kredia-logo.svg` es el mismo dibujo (compatibilidad).
+- Si una empresa no subió logo se usa el de Kredia: en las vistas usar siempre `$company->logo_url`.
+- Colores de marca: oro `#F5B301`, verde dinero `#16A34A`, azul `#0B2E59`.
+## 9. Impresiones (contratos y recibos)
+
+- Hay **4 documentos únicos**: contrato de préstamo, contrato de compra, contrato de venta a crédito y recibo.
+  El diseño está en `resources/views/printing/` (`contract.blade.php`, `receipt.blade.php`) y sirve para
+  **ticket 80 mm, media carta y carta** (`?size=ticket|half|letter`). Con `?format=pdf` sale en PDF (Dompdf).
+- Cada empresa configura textos y opciones en **Configuración › Plantillas de impresión** (tabla `print_settings`);
+  los valores por defecto están en `config/printing.php`. Variables: `App\Support\Printing\PrintVariables`.
+- Para imprimir desde una pantalla usar el componente:
+  `<x-print-menu :url="route('print.receipt', ['loan-payment', $payment->id])" default="ticket">Recibo</x-print-menu>`
+- Nunca armar HTML de impresión en JavaScript dentro de las vistas.

@@ -45,9 +45,10 @@ class Personal extends Model
         return $this->belongsTo(Branch::class);
     }
 
+    /** Gerente = su cargo está marcado como gerente (antes: solo el cargo con id 1 de la primera empresa). */
     public function isManager(): bool
     {
-        return (int) $this->cargo_id === 1;
+        return (bool) $this->cargo?->is_manager;
     }
 
     public function cargo(): BelongsTo

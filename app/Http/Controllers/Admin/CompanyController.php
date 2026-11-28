@@ -90,6 +90,10 @@ class CompanyController extends Controller
             $adminRole = Role::whereNull('company_id')->where('slug', 'admin')->firstOrFail();
             $admin->companies()->attach($company->id, ['role_id' => $adminRole->id, 'active' => true]);
 
+            // Datos iniciales para operar desde el primer día: sucursal, almacén, caja del
+            // administrador, tipos de gasto (luz, agua, alquiler…) y categorías de ejemplo.
+            \App\Support\CompanyDefaults::provision($company->fresh(), $admin);
+
             return $company;
         });
 

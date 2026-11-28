@@ -19,7 +19,7 @@
 <p>Muestra un resumen del negocio. Según tu cargo verás:</p>
 <ul>
     <li><strong>Encargados de tienda:</strong> los cobros de hoy, los de esta semana, los vencidos y los préstamos en mora, para saber a quién cobrar.</li>
-    <li><strong>Gerentes y administradores:</strong> total de préstamos (activos, finalizados, vencidos), montos prestados, cobrados y por cobrar, valor del stock, capital y préstamos recientes.</li>
+    <li><strong>Gerentes y administradores:</strong> total de préstamos (activos, finalizados, vencidos), montos prestados, cobrados y por cobrar, valor del stock, saldo en cuentas y préstamos recientes.</li>
 </ul>
 
 <h3>Por qué no veo algunas opciones</h3>

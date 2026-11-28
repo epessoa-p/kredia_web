@@ -160,14 +160,12 @@ class PurchaseController extends Controller
         $categories = CreditCategory::where('company_id', $company->id)
             ->where('active', true)
             ->orderBy('name')
-            ->get(['id', 'name'])
+            ->get(['id', 'name', 'form_type'])
             ->map(fn (CreditCategory $cat) => [
                 'id' => $cat->id,
                 'name' => $cat->name,
-                // Formulario del producto: 1 vehículo, 2 joyas, 3 garrafas, 4 artículos (cualquier otra).
-                'form' => in_array((int) $cat->id, [CreditCategory::CATEGORIA_VEHICULO, CreditCategory::CATEGORIA_JOYAS, CreditCategory::CATEGORIA_GARRAFAS], true)
-                    ? (int) $cat->id
-                    : 4,
+                // Formulario del producto: 1 vehículo, 2 joyas, 3 garrafas, 4 artículos (según form_type, no su id).
+                'form' => $cat->layout,
             ])
             ->values();
 

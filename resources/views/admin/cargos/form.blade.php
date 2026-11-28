@@ -85,6 +85,13 @@
                             <label class="form-check-label" for="cargoActive">Activo</label>
                         </div>
                     </div>
+                    <div class="col-auto">
+                        <div class="form-check form-switch mb-1" title="Puede manejar varias cajas y ver todas las sucursales">
+                            <input type="hidden" name="is_manager" value="0">
+                            <input class="form-check-input" type="checkbox" name="is_manager" value="1" id="cargoManager" @checked(old('is_manager', $cargo?->is_manager ?? false))>
+                            <label class="form-check-label" for="cargoManager">Es gerente (varias cajas, todas las sucursales)</label>
+                        </div>
+                    </div>
                 </div>
 
                 <div class="text-muted mt-2 fs-xs">

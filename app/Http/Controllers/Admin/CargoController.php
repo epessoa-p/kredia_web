@@ -77,6 +77,7 @@ class CargoController extends Controller
                     'company_id' => $companyId,
                     'role_id' => $role->id,
                     'name' => trim($validated['name']),
+                    'is_manager' => $request->boolean('is_manager'),
                     'description' => $validated['description'] ?? null,
                     'active' => $request->boolean('active', true),
                 ]);
@@ -162,6 +163,7 @@ class CargoController extends Controller
                     'company_id' => $companyId,
                     'role_id' => $role->id,
                     'name' => trim($validated['name']),
+                    'is_manager' => $request->boolean('is_manager'),
                     'description' => $validated['description'] ?? null,
                     'active' => $request->boolean('active', false),
                 ]);

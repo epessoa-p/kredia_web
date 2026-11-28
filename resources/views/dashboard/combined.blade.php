@@ -324,11 +324,13 @@
                     <div class="asset-card" style="background:linear-gradient(135deg,{{ $netCapital >= 0 ? '#f1f8f2,#e6f4ea' : '#fff5f5,#ffebee' }});">
                         <div class="asset-icon" style="background:{{ $netCapital >= 0 ? '#2e7d32' : '#c62828' }};color:#fff;"><i class="bi bi-bank2"></i></div>
                         <div class="flex-fill">
-                            <div class="fs-xs" style="color:#666;text-transform:uppercase;letter-spacing:.04em;">Capital Neto</div>
+                            <div class="fs-xs" style="color:#666;text-transform:uppercase;letter-spacing:.04em;">Saldo en cuentas</div>
                             <div class="fs-lg" style="font-weight:700;color:{{ $netCapital >= 0 ? '#2e7d32' : '#c62828' }};">{{ $currencySymbol }} {{ number_format(abs($netCapital), 0, ',', '.') }}</div>
-                            <div class="fs-xs" style="color:#888;">{{ $netCapital >= 0 ? 'Disponible' : 'Déficit' }}</div>
+                            <div class="fs-xs" style="color:#888;">Capital, bancos y caja chica</div>
                         </div>
-                        <x-icon-btn icon="chevron-right" label="Ver detalle" variant="secondary" :href="route('capital.index')" />
+                        @if(auth()->user()->hasPermissionInCompany('accounts.view', auth()->user()->getCurrentCompany()))
+                            <x-icon-btn icon="chevron-right" label="Ver cuentas" variant="secondary" :href="route('finance.accounts.index')" />
+                        @endif
                     </div>
                 </div>
                 <div class="col-md-4">

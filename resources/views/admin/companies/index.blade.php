@@ -101,11 +101,7 @@
                     @foreach($companies as $company)
                         <tr>
                             <td>
-                                @if($company->logo)
-                                    <img src="{{ asset('storage/' . $company->logo) }}" alt="Logo {{ $company->name }}" class="company-logo-cell">
-                                @else
-                                    <span class="text-muted">-</span>
-                                @endif
+                                <img src="{{ $company->logo_url }}" alt="Logo {{ $company->name }}" class="company-logo-cell">
                             </td>
                             <td>
                                 @if($company->cover_image)

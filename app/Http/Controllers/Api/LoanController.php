@@ -254,9 +254,11 @@ class LoanController extends Controller
             }
 
             $categoryId = (int) $category->id;
+            // Diseño del formulario de la prenda según el tipo de la categoría (no según su id).
+            $layout = $category->layout;
 
             // Validar campos por categoría
-            if ($categoryId === CreditCategory::CATEGORIA_VEHICULO) {
+            if ($layout === CreditCategory::CATEGORIA_VEHICULO) {
                 $missing = [];
                 foreach (['product_name' => 'nombre', 'product_brand' => 'marca', 'product_model_year' => 'modelo (año)', 'product_plate' => 'placa', 'product_chassis' => 'chasis'] as $field => $label) {
                     if (empty($validated[$field])) {
@@ -268,7 +270,7 @@ class LoanController extends Controller
                 }
             }
 
-            if ($categoryId === CreditCategory::CATEGORIA_JOYAS) {
+            if ($layout === CreditCategory::CATEGORIA_JOYAS) {
                 $missing = [];
                 if (empty($validated['product_item_type'])) {
                     $missing['product_item_type'] = ['El tipo de joya es obligatorio.'];
@@ -282,7 +284,7 @@ class LoanController extends Controller
             }
 
             // Cualquier categoría distinta de 1/2/3 usa la regla genérica de Artículos.
-            if (!in_array($categoryId, [
+            if (!in_array($layout, [
                 CreditCategory::CATEGORIA_VEHICULO,
                 CreditCategory::CATEGORIA_JOYAS,
                 CreditCategory::CATEGORIA_GARRAFAS,
@@ -300,10 +302,10 @@ class LoanController extends Controller
 
             // Determinar nombre del producto
             $productName = trim((string) ($validated['product_name'] ?? ''));
-            if ($categoryId === CreditCategory::CATEGORIA_JOYAS) {
+            if ($layout === CreditCategory::CATEGORIA_JOYAS) {
                 $productName = trim((string) ($validated['product_item_type'] ?? ''));
             }
-            if ($categoryId === CreditCategory::CATEGORIA_GARRAFAS) {
+            if ($layout === CreditCategory::CATEGORIA_GARRAFAS) {
                 $productName = (string) $category->name;
             }
 
@@ -366,7 +368,7 @@ class LoanController extends Controller
                 'amount'                     => $validated['amount'],
                 'current_capital'            => $validated['amount'],
                 // Solo Vehículo (1) y Joyas (2) permiten interés manual; el resto usa la regla.
-                'interest_rate'              => in_array($categoryId, [CreditCategory::CATEGORIA_VEHICULO, CreditCategory::CATEGORIA_JOYAS], true)
+                'interest_rate'              => in_array($layout, [CreditCategory::CATEGORIA_VEHICULO, CreditCategory::CATEGORIA_JOYAS], true)
                     ? ($validated['interest_rate'] ?? $rule->interest_rate)
                     : $rule->interest_rate,
                 'interest_period'            => $rule->interest_period,
@@ -584,11 +586,11 @@ class LoanController extends Controller
             ->map(fn (CreditCategory $cat) => [
                 'id'                    => $cat->id,
                 'name'                  => $cat->name,
-                // Solo Vehículo (1) y Joyas (2) permiten editar el interés.
-                'interest_rate_editable' => in_array($cat->id, [
-                    CreditCategory::CATEGORIA_VEHICULO,
-                    CreditCategory::CATEGORIA_JOYAS,
-                ], true),
+                // Diseño del formulario de la prenda (1 vehículo, 2 joya, 3 garrafa, 4 artículo), según form_type.
+                'form'                  => $cat->layout,
+                'form_type'             => $cat->form_type,
+                // Solo vehículos y joyas permiten editar el interés.
+                'interest_rate_editable' => $cat->interestRateEditable(),
                 'rules' => $cat->rules->map(fn ($rule) => [
                     'id'              => $rule->id,
                     'name'            => $rule->name ?: ('Regla #' . $rule->id),

@@ -15,3 +15,6 @@ Schedule::command('loans:check-overdue')->dailyAt('01:00')->withoutOverlapping()
 
 // Recordatorio a cada cobrador de lo que debe cobrar hoy (préstamos en cuotas; plan con "notifications").
 Schedule::command('collections:remind')->dailyAt('07:00')->withoutOverlapping();
+
+// Recordatorios de pago por WhatsApp a los clientes (empresas con el módulo "notifications" y WhatsApp configurado).
+Schedule::command('reminders:whatsapp')->dailyAt('09:00')->withoutOverlapping();

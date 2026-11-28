@@ -200,13 +200,10 @@
     </script>
     <aside class="app-sidebar">
         <div class="sidebar-brand">
-            @if($currentCompany?->logo)
-                <img src="{{ asset('storage/' . $currentCompany->logo) }}" alt="Logo {{ $currentCompany->name }}" class="brand-logo">
-            @else
-                <div class="brand-icon"><i class="bi bi-grid-1x2-fill"></i></div>
-            @endif
+            {{-- Logo de la empresa o, si no subió uno, el de Kredia --}}
+            <img src="{{ $currentCompany?->logo_url ?? asset(\App\Models\Company::DEFAULT_LOGO) }}" alt="Logo {{ $currentCompany?->name ?? 'Kredia' }}" class="brand-logo">
             <div>
-                <div class="brand-title">{{ strtoupper($currentCompany?->name ?? 'SISTEMA DE PRESTAMOS') }}</div>
+                <div class="brand-title">{{ strtoupper($currentCompany?->name ?? 'KREDIA') }}</div>
                 @if($sidebarBranch)
                     <small class="sidebar-branch" title="Sucursal">
                         <span class="sidebar-branch-dot" style="background: {{ $sidebarBranch->color ?: '#6c757d' }};"></span>
@@ -680,11 +677,16 @@ document.addEventListener('DOMContentLoaded', function () {
 
                     <div class="mb-2">
                         <label class="form-label">Tipo de gasto <span class="text-danger">*</span></label>
+                        {{-- Tipos de gasto de la empresa (Luz, Agua, Alquiler…), agrupados; se administran en Configuración → Tipos de gasto --}}
                         <select name="category" id="exp-category" class="form-select form-select-sm" required>
                             <option value="">Selecciona…</option>
-                            <option value="service_expense">Servicio (básico / externo)</option>
-                            <option value="staff_payment">Pago a personal</option>
-                            <option value="operating_expense">Otro gasto operativo</option>
+                            @foreach(app(\App\Services\CashSessionService::class)->expenseOptions($userCashRegister?->company_id)->groupBy('group') as $group => $options)
+                                <optgroup label="{{ $group }}">
+                                    @foreach($options as $option)
+                                        <option value="{{ $option['key'] }}">{{ $option['label'] }}</option>
+                                    @endforeach
+                                </optgroup>
+                            @endforeach
                         </select>
                     </div>
 

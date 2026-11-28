@@ -24,7 +24,7 @@ class HelpController extends Controller
         'inventario' => ['Inventario y productos', 'bi-boxes'],
         'catalogos' => ['Catálogos', 'bi-journal-richtext'],
         'reportes' => ['Movimientos y reportes', 'bi-bar-chart'],
-        'capital' => ['Capital de la empresa', 'bi-piggy-bank'],
+        'finanzas' => ['Finanzas: cuentas y gastos', 'bi-bank'],
         'administracion' => ['Administración del sistema', 'bi-gear'],
         'app-movil' => ['App móvil', 'bi-phone'],
         'preguntas' => ['Preguntas frecuentes', 'bi-question-circle'],

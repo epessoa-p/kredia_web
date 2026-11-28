@@ -350,7 +350,7 @@
                 <div class="tab-content">
                     {{-- Tab 1: eliminar yo mismo --}}
                     <div class="tab-pane fade show active" id="srm-tab-self" role="tabpanel">
-                        <div class="d-flex align-items-start gap-2 p-3 rounded-3 mb-3" style="background:#fff7ed;border:1px solid #fed7aa;font-size:var(--fs-sm);color:#9a3412;">
+                        <div class="k-callout tone-warning">
                             <i class="bi bi-exclamation-triangle-fill flex-shrink-0 mt-1 fs-sm"></i>
                             <div>
                                 <strong>Esta acción no se puede deshacer.</strong> Se reingresará el producto al inventario y se generará un egreso en caja por el monto cobrado.
@@ -358,7 +358,7 @@
                         </div>
 
                         {{-- Credit notice (hidden by default) --}}
-                        <div id="srm-credit-notice" class="d-flex align-items-start gap-2 p-3 rounded-3 mb-3 d-none" style="background:#eff6ff;border:1px solid #bfdbfe;font-size:var(--fs-sm);color:#1e40af;">
+                        <div id="srm-credit-notice" class="k-callout tone-info d-none">
                             <i class="bi bi-info-circle-fill flex-shrink-0 mt-1 fs-sm"></i>
                             <div>Venta al <strong>Crédito</strong>: solo se revertirán las cuotas <strong>ya cobradas</strong>. Las cuotas pendientes serán anuladas.</div>
                         </div>
@@ -387,7 +387,7 @@
                     {{-- Tab 2: autorizar a otro --}}
                     @if($canDelegate)
                     <div class="tab-pane fade" id="srm-tab-grant" role="tabpanel">
-                        <div class="d-flex align-items-start gap-2 p-3 rounded-3 mb-3" style="background:#eff6ff;border:1px solid #bfdbfe;font-size:var(--fs-sm);color:#1e40af;">
+                        <div class="k-callout tone-info">
                             <i class="bi bi-info-circle-fill flex-shrink-0 mt-1"></i>
                             <div>El usuario podrá eliminar <strong>solo esta venta</strong>, <strong>una única vez</strong>. La autorización <strong>vence en 24 horas</strong>.</div>
                         </div>

@@ -346,8 +346,10 @@ class LoanController extends Controller
             }
 
             $categoryId = (int) $category->id;
+            // Diseño del formulario de la prenda según el tipo de la categoría (no según su id).
+            $layout = $category->layout;
 
-            if ($categoryId === CreditCategory::CATEGORIA_VEHICULO) {
+            if ($layout === CreditCategory::CATEGORIA_VEHICULO) {
                 $requiredVehicleFields = [
                     'product_name' => 'nombre',
                     'product_brand' => 'marca',
@@ -362,7 +364,7 @@ class LoanController extends Controller
                 }
             }
 
-            if ($categoryId === CreditCategory::CATEGORIA_JOYAS) {
+            if ($layout === CreditCategory::CATEGORIA_JOYAS) {
                 if (empty($validated['product_item_type'])) {
                     return back()->withInput()->withErrors(['product_item_type' => 'El tipo de joya es obligatorio.']);
                 }
@@ -372,7 +374,7 @@ class LoanController extends Controller
             }
 
             // Cualquier categoría distinta de 1/2/3 usa la regla genérica de Artículos.
-            if (!in_array($categoryId, [
+            if (!in_array($layout, [
                 CreditCategory::CATEGORIA_VEHICULO,
                 CreditCategory::CATEGORIA_JOYAS,
                 CreditCategory::CATEGORIA_GARRAFAS,
@@ -390,10 +392,10 @@ class LoanController extends Controller
             }
 
             $productName = trim((string) ($validated['product_name'] ?? ''));
-            if ($categoryId === CreditCategory::CATEGORIA_JOYAS) {
+            if ($layout === CreditCategory::CATEGORIA_JOYAS) {
                 $productName = trim((string) ($validated['product_item_type'] ?? ''));
             }
-            if ($categoryId === CreditCategory::CATEGORIA_GARRAFAS) {
+            if ($layout === CreditCategory::CATEGORIA_GARRAFAS) {
                 $productName = (string) $category->name;
             }
 
@@ -462,7 +464,7 @@ class LoanController extends Controller
                 'amount' => $validated['amount'],
                 'current_capital' => $validated['amount'],
                 // Solo Vehículo (1) y Joyas (2) permiten interés manual; el resto usa la regla.
-                'interest_rate' => in_array($categoryId, [CreditCategory::CATEGORIA_VEHICULO, CreditCategory::CATEGORIA_JOYAS], true)
+                'interest_rate' => in_array($layout, [CreditCategory::CATEGORIA_VEHICULO, CreditCategory::CATEGORIA_JOYAS], true)
                     ? ($validated['interest_rate'] ?? $rule->interest_rate)
                     : $rule->interest_rate,
                 'interest_period' => $rule->interest_period,
@@ -609,32 +611,11 @@ class LoanController extends Controller
             'amortizations', 'cashRegister',
         ]);
 
-        $contractTemplates = \App\Models\DocumentTemplate::where('company_id', $loan->company_id)
-            ->where('type', 'contrato')
-            ->where('active', true)
-            ->orderBy('name')
-            ->get();
-
-        $interestPrintTemplates = \App\Models\DocumentTemplate::where('company_id', $loan->company_id)
-            ->whereIn('type', ['recibo', 'boleta', 'otro'])
-            ->where('active', true)
-            ->orderByRaw("CASE WHEN paper_size = 'pequeno' THEN 0 WHEN paper_size = 'mediano' THEN 1 ELSE 2 END")
-            ->orderBy('name')
-            ->get();
-
-        $loanActionPrintTemplates = \App\Models\DocumentTemplate::where('company_id', $loan->company_id)
-            ->whereIn('type', ['recibo', 'boleta', 'otro', 'amortizacion', 'liquidacion'])
-            ->where('active', true)
-            ->orderByRaw("CASE WHEN paper_size = 'pequeno' THEN 0 WHEN paper_size = 'mediano' THEN 1 ELSE 2 END")
-            ->orderBy('name')
-            ->get();
-
-        $liquidationPrintTemplates = \App\Models\DocumentTemplate::where('company_id', $loan->company_id)
-            ->where('type', 'liquidacion')
-            ->where('active', true)
-            ->orderByRaw("CASE WHEN paper_size = 'pequeno' THEN 0 WHEN paper_size = 'mediano' THEN 1 ELSE 2 END")
-            ->orderBy('name')
-            ->get();
+        // Tamaños por defecto de las impresiones (configurados en Plantillas de impresión).
+        $printSizes = [
+            'contract' => \App\Support\Printing\PrintSettings::for($loan->company, 'loan_contract')['settings']['default_size'],
+            'receipt' => \App\Support\Printing\PrintSettings::for($loan->company, 'receipt')['settings']['default_size'],
+        ];
 
         $activeCashSession = $this->resolveOpenCashSession((int) $loan->company_id);
         $cashSessionError = $this->getCashSessionError((int) $loan->company_id);
@@ -643,7 +624,7 @@ class LoanController extends Controller
             && $loan->interestPayments->where('status', 'paid')->isEmpty()
             && $loan->amortizations->isEmpty();
 
-        return view('loans.show', compact('loan', 'contractTemplates', 'interestPrintTemplates', 'loanActionPrintTemplates', 'liquidationPrintTemplates', 'activeCashSession', 'cashSessionError', 'canEdit'));
+        return view('loans.show', compact('loan', 'printSizes', 'activeCashSession', 'cashSessionError', 'canEdit'));
     }
 
     public function edit(Loan $loan)

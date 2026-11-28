@@ -296,7 +296,8 @@ class SaleController extends Controller
             return back()->withInput()->withErrors(['error' => 'No fue posible registrar la venta. Intenta nuevamente.']);
         }
 
-        return redirect()->route('sales.show', $sale)->with('success', 'Venta registrada exitosamente.');
+        return redirect()->route('sales.show', $sale)->with('success', 'Venta registrada exitosamente.')
+            ->with('print_doc', ['sale', $sale->id]);
     }
 
     /* ── SHOW ──────────────────────────────── */
@@ -336,7 +337,12 @@ class SaleController extends Controller
         }
         $personals = $personalsQuery->get();
 
-        return view('sales.show', compact('sale', 'myGrant', 'activeGrants', 'personals'));
+        $printSizes = [
+            'contract' => \App\Support\Printing\PrintSettings::for($sale->company, 'sale_contract')['settings']['default_size'],
+            'receipt' => \App\Support\Printing\PrintSettings::for($sale->company, 'receipt')['settings']['default_size'],
+        ];
+
+        return view('sales.show', compact('sale', 'myGrant', 'activeGrants', 'personals', 'printSizes'));
     }
 
     /* ── RETURN ────────────────────────────── */
@@ -390,7 +396,8 @@ class SaleController extends Controller
             return back()->withErrors(['error' => 'No fue posible procesar la devolución. Intenta nuevamente.']);
         }
 
-        return back()->with('success', 'Devolución procesada correctamente. El producto ha sido reingresado al inventario.');
+        return back()->with('success', 'Devolución procesada correctamente. El producto ha sido reingresado al inventario.')
+            ->with('print_doc', ['sale-return', $sale->id]);
     }
 
     /* ── AUTORIZACIÓN POR ÚNICA VEZ ───────── */
@@ -502,7 +509,8 @@ class SaleController extends Controller
         }
 
         return redirect()->route('sales.show', $sale)
-            ->with('success', 'Liquidación procesada. Todas las cuotas han sido canceladas.');
+            ->with('success', 'Liquidación procesada. Todas las cuotas han sido canceladas.')
+            ->with('print_doc', ['sale-liquidation', $sale->id]);
     }
 
     /* ── DESTROY ───────────────────────────── */

@@ -7,7 +7,6 @@ use App\Models\Branch;
 use App\Models\CashRegister;
 use App\Models\Client;
 use App\Models\CreditCategory;
-use App\Models\DocumentTemplate;
 use App\Models\Personal;
 use App\Models\Product;
 use App\Models\Purchase;
@@ -209,22 +208,13 @@ class PurchaseController extends Controller
 
         $fromContext = (string) $request->input('from_context', '');
 
-        $defaultPrintTemplate = $this->purchaseTemplateQuery((int) $company->id)
-            ->orderByRaw('company_id IS NULL')
-            ->orderByRaw("CASE WHEN paper_size = 'pequeno' THEN 0 WHEN paper_size = 'mediano' THEN 1 ELSE 2 END")
-            ->orderBy('name')
-            ->first(['id', 'paper_size']);
-
         $redirectParams = ['purchase' => $purchase];
         if ($fromContext === 'client' && $purchase->client_id) {
             $redirectParams['from'] = 'client';
         }
-        if ($defaultPrintTemplate) {
-            $redirectParams['auto_print'] = 1;
-            $redirectParams['template_id'] = $defaultPrintTemplate->id;
-        }
-
-        return redirect()->route('purchases.show', $redirectParams)->with('success', 'Compra registrada exitosamente');
+        return redirect()->route('purchases.show', $redirectParams)
+            ->with('success', 'Compra registrada exitosamente')
+            ->with('print_purchase', true);
     }
 
     public function show(Purchase $purchase)
@@ -233,34 +223,12 @@ class PurchaseController extends Controller
 
         $purchase->load('client', 'product', 'creditCategory', 'branch', 'createdBy', 'cashRegister', 'images');
 
-        $purchasePrintTemplates = $this->purchaseTemplateQuery((int) $purchase->company_id)
-            ->orderByRaw('company_id IS NULL')
-            ->orderByRaw("CASE WHEN paper_size = 'pequeno' THEN 0 WHEN paper_size = 'mediano' THEN 1 ELSE 2 END")
-            ->orderBy('name')
-            ->get()
-            ->unique(fn (DocumentTemplate $template) => mb_strtolower(trim((string) $template->name)) . '|' . $template->paper_size)
-            ->values();
+        $printSizes = [
+            'contract' => \App\Support\Printing\PrintSettings::for($purchase->company, 'purchase_contract')['settings']['default_size'],
+            'receipt' => \App\Support\Printing\PrintSettings::for($purchase->company, 'receipt')['settings']['default_size'],
+        ];
 
-        $defaultPurchasePrintTemplateId = optional($purchasePrintTemplates->firstWhere('paper_size', 'pequeno'))->id
-            ?? optional($purchasePrintTemplates->first())->id;
-
-        $purchasePrintTemplateCatalog = $purchasePrintTemplates->map(function (DocumentTemplate $template) use ($purchase) {
-            return [
-                'id' => $template->id,
-                'name' => $template->name,
-                'paper_size' => $template->paper_size,
-                'paper_size_label' => $template->paper_size_label,
-                'type' => $template->type,
-                'html' => $template->applyToPurchase($purchase),
-            ];
-        })->values();
-
-        return view('purchases.show', compact(
-            'purchase',
-            'purchasePrintTemplates',
-            'defaultPurchasePrintTemplateId',
-            'purchasePrintTemplateCatalog'
-        ));
+        return view('purchases.show', compact('purchase', 'printSizes'));
     }
 
     public function destroy(Purchase $purchase)
@@ -349,22 +317,5 @@ class PurchaseController extends Controller
             return 'No hay ninguna caja abierta. Debes aperturar una caja antes de registrar operaciones.';
         }
         return null;
-    }
-
-    protected function purchaseTemplateQuery(int $companyId)
-    {
-        return DocumentTemplate::query()
-            ->where('active', true)
-            ->whereIn('type', ['recibo', 'boleta', 'otro'])
-            ->where(function ($query) use ($companyId) {
-                $query->where('company_id', $companyId)
-                    ->orWhereNull('company_id');
-            })
-            ->where(function ($query) {
-                $query->where('name', 'like', '%Compra%')
-                    ->orWhere('description', 'like', '%compra%')
-                    ->orWhere('content', 'like', '%COMPROBANTE DE COMPRA%')
-                    ->orWhere('content', 'like', '%{{compra_codigo}}%');
-            });
     }
 }

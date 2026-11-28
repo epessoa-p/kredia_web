@@ -2,16 +2,23 @@
 
 namespace App\Http\Controllers\Loans;
 
-use App\Support\HtmlSanitizer;
 use App\Http\Controllers\Controller;
 use App\Models\Loan;
 use App\Models\LoanContract;
 use App\Models\LoanContractAttachment;
+use App\Support\HtmlSanitizer;
+use App\Support\Printing\DocumentRenderer;
+use App\Support\Printing\PrintSettings;
+use App\Support\Printing\PrintVariables;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
+/**
+ * Contrato de UN préstamo: se imprime con la plantilla única de la empresa (PrintController).
+ * Aquí se guarda lo propio del préstamo: texto personalizado (opcional), firmas y adjuntos.
+ */
 class LoanContractController extends Controller
 {
     public function __construct()
@@ -22,11 +29,19 @@ class LoanContractController extends Controller
     public function edit(Loan $loan)
     {
         $this->authorizeCompany($loan);
+        $loan->load('client', 'product', 'contract.attachments', 'company');
+        $template = PrintSettings::for($loan->company, 'loan_contract');
 
-        $loan->load('client', 'product', 'contract.attachments');
-        $contract = $loan->contract;
-
-        return view('loans.contracts.edit', compact('loan', 'contract'));
+        return view('loans.contracts.edit', [
+            'loan' => $loan,
+            'contract' => $loan->contract,
+            'body' => trim((string) $loan->contract?->body) !== '' ? $loan->contract->body : $template['body'],
+            'customized' => trim((string) $loan->contract?->body) !== '',
+            'defaultSize' => $template['settings']['default_size'],
+            'groups' => PrintVariables::groups('loan_contract'),
+            'blocks' => PrintVariables::BLOCKS['loan_contract'],
+            'conditions' => PrintVariables::CONDITIONS['loan_contract'],
+        ]);
     }
 
     public function update(Request $request, Loan $loan)
@@ -35,7 +50,8 @@ class LoanContractController extends Controller
 
         try {
             $validated = $request->validate([
-                'content' => 'nullable|string',
+                'body' => 'nullable|string|max:60000',
+                'use_template' => 'nullable|boolean',
                 'lender_signature_data' => 'nullable|string',
                 'client_signature_data' => 'nullable|string',
                 'attachments.*' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:10240',
@@ -43,213 +59,106 @@ class LoanContractController extends Controller
 
             $contract = LoanContract::firstOrCreate(
                 ['loan_id' => $loan->id],
-                [
-                    'company_id' => $loan->company_id,
-                    'status' => 'draft',
-                ]
+                ['company_id' => $loan->company_id, 'status' => 'draft'],
             );
 
-            $payload = [
-                'content' => array_key_exists('content', $validated) && $validated['content'] !== null
-                    ? HtmlSanitizer::clean($validated['content'])
-                    : $contract->content,
-                'status' => 'draft',
-            ];
+            $payload = [];
+            if ($request->has('body') || $request->boolean('use_template')) {
+                $template = (string) PrintSettings::for($loan->company, 'loan_contract')['body'];
+                $body = HtmlSanitizer::clean((string) ($validated['body'] ?? ''));
+                // Si es igual a la plantilla o se pidió volver a ella, el préstamo usa la plantilla de la empresa.
+                $payload['body'] = $request->boolean('use_template') || $this->same($body, $template) ? null : $body;
+            }
 
-            // Firma del prestamista
-            if (!empty($validated['lender_signature_data']) && str_starts_with($validated['lender_signature_data'], 'data:image/png;base64,')) {
-                $encoded = substr($validated['lender_signature_data'], strlen('data:image/png;base64,'));
-                $binary = base64_decode(str_replace(' ', '+', $encoded));
-
-                if ($binary !== false) {
-                    $path = 'loan-contracts/signatures/lender-' . $loan->id . '-' . now()->format('YmdHis') . '.png';
-                    Storage::disk('public')->put($path, $binary);
-                    $payload['lender_signature_path'] = $path;
-                    $payload['lender_signed_at'] = now();
-                    $payload['lender_signed_by'] = auth()->id();
+            foreach (['lender' => 'lender_signature_data', 'client' => 'client_signature_data'] as $who => $field) {
+                $path = $this->storeSignature($validated[$field] ?? null, $who, $loan);
+                if ($path) {
+                    $payload["{$who}_signature_path"] = $path;
+                    $payload["{$who}_signed_at"] = now();
+                    if ($who === 'lender') {
+                        $payload['lender_signed_by'] = auth()->id();
+                    }
                 }
             }
 
-            // Firma del cliente
-            if (!empty($validated['client_signature_data']) && str_starts_with($validated['client_signature_data'], 'data:image/png;base64,')) {
-                $encoded = substr($validated['client_signature_data'], strlen('data:image/png;base64,'));
-                $binary = base64_decode(str_replace(' ', '+', $encoded));
-
-                if ($binary !== false) {
-                    $path = 'loan-contracts/signatures/client-' . $loan->id . '-' . now()->format('YmdHis') . '.png';
-                    Storage::disk('public')->put($path, $binary);
-                    $payload['client_signature_path'] = $path;
-                    $payload['client_signed_at'] = now();
-                }
-            }
-
-            // Si ambas firmas existen, marcar como firmado
             $lenderSigned = !empty($payload['lender_signature_path']) || $contract->lender_signature_path;
             $clientSigned = !empty($payload['client_signature_path']) || $contract->client_signature_path;
-            if ($lenderSigned && $clientSigned) {
-                $payload['status'] = 'signed';
+            $payload['status'] = $lenderSigned && $clientSigned ? 'signed' : 'draft';
+            if ($payload['status'] === 'signed' && !$contract->signed_at) {
                 $payload['signed_at'] = now();
                 $payload['signed_by'] = auth()->id();
             }
 
             $contract->update($payload);
 
-            if ($request->hasFile('attachments')) {
-                foreach ($request->file('attachments') as $file) {
-                    if (!$file) {
-                        continue;
-                    }
-
-                    $path = $file->store('loan-contracts/attachments', 'public');
-
-                    LoanContractAttachment::create([
-                        'loan_contract_id' => $contract->id,
-                        'file_name' => $file->getClientOriginalName(),
-                        'file_path' => $path,
-                        'mime_type' => $file->getClientMimeType(),
-                        'size_bytes' => $file->getSize(),
-                    ]);
+            foreach ((array) $request->file('attachments', []) as $file) {
+                if (!$file) {
+                    continue;
                 }
+                LoanContractAttachment::create([
+                    'loan_contract_id' => $contract->id,
+                    'file_name' => $file->getClientOriginalName(),
+                    'file_path' => $file->store('loan-contracts/attachments', 'public'),
+                    'mime_type' => $file->getClientMimeType(),
+                    'size_bytes' => $file->getSize(),
+                ]);
             }
 
-            return redirect()->route('loans.show', $loan)->with('success', 'Contrato guardado correctamente.');
+            return redirect()->route('loans.contract.edit', $loan)->with('success', 'Contrato guardado.');
         } catch (ValidationException $exception) {
             throw $exception;
         } catch (\Throwable $exception) {
-            Log::error('Error al guardar contrato de préstamo', [
-                'loan_id' => $loan->id,
-                'message' => $exception->getMessage(),
-            ]);
+            Log::error('Error al guardar contrato de préstamo', ['loan_id' => $loan->id, 'message' => $exception->getMessage()]);
 
             return back()->withInput()->withErrors(['error' => 'No fue posible guardar el contrato.']);
         }
     }
 
-    public function downloadPdf(Request $request, Loan $loan)
+    /** Versión anterior guardada (contratos hechos antes de las plantillas únicas). */
+    public function previous(Loan $loan)
     {
         $this->authorizeCompany($loan);
-
-        // If request comes from the saved-contract button (GET), require persisted content.
-        if (!$request->isMethod('post')) {
-            $savedContent = (string) ($loan->contract?->content ?? '');
-            if (trim(strip_tags($savedContent)) === '') {
-                return redirect()->route('loans.show', $loan)
-                    ->with('error', 'No hay contrato guardado para exportar en PDF.');
-            }
-        }
-
-        $content = $this->resolveContractContent($request, $loan);
+        $content = HtmlSanitizer::clean((string) $loan->contract?->content);
+        abort_if(trim(strip_tags($content)) === '', 404, 'Este préstamo no tiene una versión anterior guardada.');
 
         return view('loans.contracts.pdf', compact('content'));
     }
 
-    public function downloadWord(Request $request, Loan $loan)
+    /** Contrato en Word (mismo contenido que la impresión). */
+    public function downloadWord(Loan $loan)
     {
         $this->authorizeCompany($loan);
+        $loan->loadMissing('contract', 'company');
+        $doc = DocumentRenderer::contract('loan_contract', $loan, $loan->company, 'letter',
+            bodyOverride: trim((string) $loan->contract?->body) !== '' ? $loan->contract->body : null);
 
-        $content = $this->resolveContractContent($request, $loan);
-
-        return response($this->documentHtml($content), 200, [
+        return response(view('printing.contract', $doc + ['pdf' => true])->render(), 200, [
             'Content-Type' => 'application/msword; charset=UTF-8',
-            'Content-Disposition' => 'attachment; filename="contrato-prestamo-' . str_pad((string) $loan->numero, 5, '0', STR_PAD_LEFT) . '.doc"',
+            'Content-Disposition' => 'attachment; filename="contrato-PR-' . str_pad((string) $loan->numero, 5, '0', STR_PAD_LEFT) . '.doc"',
         ]);
     }
 
-    public function downloadExcel(Loan $loan)
+    private function storeSignature(?string $data, string $who, Loan $loan): ?string
     {
-        $this->authorizeCompany($loan);
-
-        $contract = $loan->contract;
-        $content = strip_tags($contract?->content ?? '');
-
-        $table = '<table border="1"><tr><th>Campo</th><th>Valor</th></tr>'
-            . '<tr><td>Prestamo</td><td>PR-' . str_pad((string) $loan->numero, 5, '0', STR_PAD_LEFT) . '</td></tr>'
-            . '<tr><td>Cliente</td><td>' . e($loan->client?->name ?? '-') . '</td></tr>'
-            . '<tr><td>Monto</td><td>' . number_format((float) $loan->amount, 2) . '</td></tr>'
-            . '<tr><td>Total a pagar</td><td>' . number_format((float) $loan->total_to_pay, 2) . '</td></tr>'
-            . '<tr><td>Redaccion contrato</td><td>' . e($content) . '</td></tr>'
-            . '</table>';
-
-        return response($table, 200, [
-            'Content-Type' => 'application/vnd.ms-excel; charset=UTF-8',
-            'Content-Disposition' => 'attachment; filename="contrato-prestamo-' . str_pad((string) $loan->numero, 5, '0', STR_PAD_LEFT) . '.xls"',
-        ]);
-    }
-
-    protected function documentHtml(string $content): string
-    {
-        return '<html><head><meta charset="UTF-8"></head><body>'
-            . $content
-            . '</body></html>';
-    }
-
-    protected function resolveContractContent(Request $request, Loan $loan): string
-    {
-        $fromEditor = (string) $request->input('content', '');
-        $content = trim($fromEditor) !== '' ? $fromEditor : (string) ($loan->contract?->content ?? '');
-        // Lo que viene del editor o de la BD se limpia siempre antes de renderizar con {!! !!}.
-        $content = HtmlSanitizer::clean($content);
-
-        // Inject signatures dynamically so they always reflect the latest capture
-        return $this->injectSignatures($content, $loan);
-    }
-
-    /**
-     * Replace "[Firma ... — pendiente]" placeholders (or {{firma_*}} variables)
-     * with actual signature images from the loan contract.
-     */
-    protected function injectSignatures(string $content, Loan $loan): string
-    {
-        $contract = $loan->contract;
-        if (!$contract) {
-            return $content;
+        if (!$data || !str_starts_with($data, 'data:image/png;base64,')) {
+            return null;
         }
-
-        $map = [
-            'lender' => [
-                'path'     => $contract->lender_signature_path,
-                'alt'      => 'Firma del prestamista',
-                'pending'  => 'Firma del prestamista',
-                'variable' => '{{firma_prestamista}}',
-            ],
-            'client' => [
-                'path'     => $contract->client_signature_path,
-                'alt'      => 'Firma del cliente',
-                'pending'  => 'Firma del cliente',
-                'variable' => '{{firma_cliente}}',
-            ],
-        ];
-
-        foreach ($map as $sig) {
-            $imgTag = $this->buildSignatureImg($sig['path'], $sig['alt']);
-
-            // Replace the <span>[... — pendiente]</span> generated by applyToLoan
-            $content = preg_replace(
-                '/<span[^>]*>\[' . preg_quote($sig['pending'], '/') . '\s*—\s*pendiente\]<\/span>/u',
-                $imgTag,
-                $content
-            );
-
-            // Also replace raw {{firma_*}} if the template wasn't applied through applyToLoan
-            $content = str_replace($sig['variable'], $imgTag, $content);
+        $binary = base64_decode(str_replace(' ', '+', substr($data, strlen('data:image/png;base64,'))), true);
+        if ($binary === false || strlen($binary) > 2_000_000 || !str_starts_with($binary, "\x89PNG")) {
+            return null;
         }
+        $path = "loan-contracts/signatures/{$who}-{$loan->id}-" . now()->format('YmdHis') . '.png';
+        Storage::disk('public')->put($path, $binary);
 
-        return $content;
+        return $path;
     }
 
-    protected function buildSignatureImg(?string $path, string $alt): string
+    private function same(string $a, string $b): bool
     {
-        if (!$path || !Storage::disk('public')->exists($path)) {
-            return '<span style="color:#9ca3af; font-size:11px; font-style:italic;">['
-                . e($alt) . ' — pendiente]</span>';
-        }
+        // Se compara el texto (el editor puede reordenar etiquetas sin que el usuario cambie nada).
+        $norm = fn ($s) => preg_replace('/\s+/u', ' ', trim(html_entity_decode(strip_tags((string) $s), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
 
-        $binary = Storage::disk('public')->get($path);
-        $base64 = base64_encode($binary);
-        $mime   = Storage::disk('public')->mimeType($path) ?: 'image/png';
-
-        return '<img src="data:' . $mime . ';base64,' . $base64 . '" alt="' . e($alt) . '" '
-             . 'style="max-height:70px; max-width:100%; display:block; margin:4px 0;">';
+        return $norm($a) === $norm($b);
     }
 
     protected function authorizeCompany(Loan $loan): void

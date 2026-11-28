@@ -4,6 +4,8 @@
 -- Equivale a la migración 2026_11_18_000001_add_company_id_to_roles_table
 -- =====================================================================
 
+SET NAMES utf8mb4;
+
 SET @col := (SELECT COUNT(*) FROM information_schema.columns
              WHERE table_schema = DATABASE() AND table_name = 'roles' AND column_name = 'company_id');
 SET @sql := IF(@col = 0,

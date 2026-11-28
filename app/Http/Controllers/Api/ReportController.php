@@ -56,7 +56,7 @@ class ReportController extends Controller
             'movement_categories' => collect(['loan_disbursement', 'interest_payment', 'penalty_payment', 'amortization',
                 'liquidation', 'purchase', 'sale', 'sale_installment', 'sale_down_payment', 'sale_liquidation', 'sale_return',
                 'service_expense', 'staff_payment', 'operating_expense', 'adjustment', 'cash_deposit', 'loan_deletion',
-                'purchase_deletion'])
+                'purchase_deletion', 'expense_cancellation'])
                 ->map(fn ($c) => ['key' => $c, 'label' => (new CashMovement(['category' => $c]))->category_label])->values(),
         ]);
     }

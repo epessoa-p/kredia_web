@@ -4,7 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Branch;
 use App\Models\CashRegister;
-use App\Models\CompanyCapital;
+use App\Models\FinanceAccount;
 use App\Models\InventoryMovement;
 use App\Models\Loan;
 use App\Models\LoanInterestPayment;
@@ -111,11 +111,9 @@ class DashboardController extends Controller
         $inventoryValueCost  = $stockRows->filter(fn($r) => $r->stock > 0)->sum(fn($r) => $r->stock * $r->cost);
         $inventoryValuePrice = $stockRows->filter(fn($r) => $r->stock > 0)->sum(fn($r) => $r->stock * $r->price);
 
-        $capitalTotals = CompanyCapital::when(!$user->is_super_admin, fn($q) => $q->where('company_id', $companyId))
-            ->selectRaw("SUM(CASE WHEN type='input' THEN amount ELSE 0 END) as total_input,
-                         SUM(CASE WHEN type='withdrawal' THEN amount ELSE 0 END) as total_withdrawal")
-            ->first();
-        $netCapital = (float)($capitalTotals->total_input ?? 0) - (float)($capitalTotals->total_withdrawal ?? 0);
+        // Saldo de las cuentas activas (Finanzas › Cuentas; reemplaza al antiguo módulo Capital).
+        $netCapital = (float) FinanceAccount::when(!$user->is_super_admin, fn($q) => $q->where('company_id', $companyId))
+            ->where('active', true)->sum('balance');
 
         // Cajas y su saldo actual (apertura + ingresos - egresos de la sesión abierta)
         // Grupos de categorías para el desglose de cada caja abierta.

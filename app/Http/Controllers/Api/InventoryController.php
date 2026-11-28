@@ -616,9 +616,8 @@ class InventoryController extends Controller
     /** Formulario del producto según la categoría: 1 vehículo, 2 joyas, 3 garrafas, 4 artículos (cualquier otra). */
     public static function categoryForm(?int $categoryId): int
     {
-        return in_array((int) $categoryId, [CreditCategory::CATEGORIA_VEHICULO, CreditCategory::CATEGORIA_JOYAS, CreditCategory::CATEGORIA_GARRAFAS], true)
-            ? (int) $categoryId
-            : CreditCategory::CATEGORIA_ARTICULOS;
+        // Según el tipo de formulario de la categoría (form_type), no según su id.
+        return CreditCategory::layoutFor($categoryId);
     }
 
     /** Mensajes en español del ingreso de stock (la app no tiene archivos de idioma). */

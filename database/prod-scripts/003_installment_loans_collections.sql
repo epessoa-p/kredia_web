@@ -3,6 +3,8 @@
 -- Reejecutable. Equivale a la migración 2026_11_18_000003_installment_loans_collections
 -- =====================================================================
 
+SET NAMES utf8mb4;
+
 DROP PROCEDURE IF EXISTS kredia_add_column;
 DELIMITER $$
 CREATE PROCEDURE kredia_add_column(IN p_table VARCHAR(64), IN p_column VARCHAR(64), IN p_definition TEXT)

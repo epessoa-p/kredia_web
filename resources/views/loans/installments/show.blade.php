@@ -17,6 +17,13 @@
         <x-status-badge :status="$loan->status" />
         @if($loan->refinanced_at)<x-status-badge tone="info">Refinanciado</x-status-badge>@endif
     </x-slot:meta>
+    @php
+        $waMessage = $loan->company ? app(\App\Services\Notifications\PaymentReminderService::class)->manualMessage($loan, $loan->company) : null;
+        $waUrl = $waMessage ? app(\App\Services\Notifications\WhatsAppService::class)->chatLink($loan->client?->phone, $waMessage) : null;
+    @endphp
+    @if($waUrl)
+        <x-btn variant="success" icon="whatsapp" :href="$waUrl" target="_blank" rel="noopener">Recordar</x-btn>
+    @endif
     @if($can['refinance'] && !$lockedReason && !$loan->refinanced_at)
         <x-btn variant="secondary" icon="arrow-repeat" data-bs-toggle="modal" data-bs-target="#refinanceModal">Refinanciar</x-btn>
     @endif

@@ -18,6 +18,7 @@ class LoanContract extends Model
         'loan_id',
         'company_id',
         'content',
+        'body',
         'signature_path',
         'signed_at',
         'signed_by',

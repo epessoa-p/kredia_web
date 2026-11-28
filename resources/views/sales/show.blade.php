@@ -72,7 +72,16 @@
             {{ $statusLabels[$sale->status] ?? ucfirst($sale->status) }}
         </span>
     </x-slot:meta>
-    <x-btn variant="success" icon="printer-fill" onclick="printSaleReceipt()" title="80 mm · térmico">Imprimir recibo</x-btn>
+    <x-print-menu :url="route('print.receipt', ['sale', $sale->id])" :default="$printSizes['receipt']" variant="success" icon="printer-fill">Imprimir recibo</x-print-menu>
+    @if($sale->isCredit())
+        <x-print-menu :url="route('print.sale-contract', $sale)" :default="$printSizes['contract']" icon="file-earmark-text">Contrato</x-print-menu>
+    @endif
+    @if($sale->isCredit() && \App\Models\CashMovement::forCompany($sale->company_id)->where('reference_type', \App\Models\Sale::class)->where('reference_id', $sale->id)->where('category', 'sale_liquidation')->exists())
+        <x-print-menu :url="route('print.receipt', ['sale-liquidation', $sale->id])" :default="$printSizes['receipt']" icon="lightning-charge">Liquidación</x-print-menu>
+    @endif
+    @if($sale->isReturned())
+        <x-print-menu :url="route('print.receipt', ['sale-return', $sale->id])" :default="$printSizes['receipt']" icon="arrow-return-left">Constancia de devolución</x-print-menu>
+    @endif
     @if($sale->status === 'completed')
         @if($canDeleteNow || $canDelegate)
             <x-btn variant="outline-danger" icon="trash3" data-bs-toggle="modal" data-bs-target="#saleDeleteModal">{{ $canDeleteNow ? 'Eliminar venta' : 'Autorizar eliminación' }}</x-btn>
@@ -95,8 +104,17 @@
         <div class="fw-bold text-success fs-base">{{ session('success') }}</div>
         <div class="small text-success opacity-75">Puedes imprimir el comprobante ahora o en cualquier momento.</div>
     </div>
-    <x-btn variant="success" icon="printer-fill" onclick="printSaleReceipt()">Imprimir ahora</x-btn>
+    <x-print-menu :url="route('print.receipt', session('print_doc') ?? ['sale', $sale->id])" :default="$printSizes['receipt']" variant="success" icon="printer-fill">Imprimir ahora</x-print-menu>
 </div>
+@endif
+@if(session('print_doc'))
+    @push('scripts')
+        <script>
+            document.addEventListener('DOMContentLoaded', function () {
+                window.open(@json(route('print.receipt', session('print_doc')) . '?size=' . $printSizes['receipt'] . '&print=1'), 'kredia_print_window');
+            });
+        </script>
+    @endpush
 @endif
 
 {{-- Stats bar --}}
@@ -476,7 +494,7 @@
                         @endif
                     </td>
                     <td class="pe-4 text-end">
-                        @if(!$isPaid)
+                        @if(!$isPaid && $installment->status !== \App\Models\SaleInstallment::STATUS_ANULADA && $sale->status === \App\Models\Sale::STATUS_COMPLETED)
                             <x-btn variant="success" icon="cash-coin"
                                 data-bs-toggle="modal"
                                 data-bs-target="#siPayModal"
@@ -486,10 +504,11 @@
                                 data-installment-amount="{{ number_format((float) $installment->amount, 2) }}"
                                 data-installment-due="{{ $installment->due_date?->format('d/m/Y') ?? '-' }}"
                                 data-pay-url="{{ route('sales.installments.pay', $installment) }}">Pagar</x-btn>
-                        @else
-                            <span class="small text-success opacity-75">
+                        @elseif($isPaid)
+                            <span class="small text-success opacity-75 me-1">
                                 <i class="bi bi-check2-circle"></i> Pagada
                             </span>
+                            <x-print-menu :url="route('print.receipt', ['sale-installment', $installment->id])" :default="$printSizes['receipt']" icon-only label="Recibo de la cuota" />
                         @endif
                     </td>
                 </tr>
@@ -642,8 +661,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 </div>
 
                 {{-- Nota informativa --}}
-                <div class="d-flex gap-2 align-items-start px-3 py-2 mb-3 rounded-3 small"
-                    style="background:#eff6ff;border:1px solid #bfdbfe;color:#1e40af;font-size:var(--fs-sm);">
+                <div class="k-callout tone-info">
                     <i class="bi bi-info-circle-fill flex-shrink-0 mt-1"></i>
                     <span>Las cuotas <strong>futuras</strong> no generan interés en la liquidación. Solo se cobra interés sobre cuotas vencidas o con vencimiento hoy.</span>
                 </div>
@@ -761,216 +779,6 @@ document.addEventListener('DOMContentLoaded', function () {
 </div>
 @endif
 
-{{-- ── Thermal receipt print ──────────────────────── --}}
-@push('scripts')
-<script>
-(function () {
-    /* Data from server */
-    const sale = {
-        id:          '{{ str_pad($sale->numero, 5, '0', STR_PAD_LEFT) }}',
-        date:        '{{ $sale->sale_date?->format('d/m/Y') ?? $sale->created_at?->format('d/m/Y') ?? '-' }}',
-        time:        '{{ $sale->created_at?->format('H:i') ?? '' }}',
-        paymentType: '{{ $sale->paymentLabel() }}',
-        isCredit:    {{ $sale->isCredit() ? 'true' : 'false' }},
-        amount:      {{ (float) $sale->amount }},
-        notes:       {{ Js::from($sale->notes) }},
-        client: {
-            name:  {{ Js::from($sale->client?->name ?? 'Sin cliente') }},
-            ci:    {{ Js::from($sale->client?->id_number ?? '') }},
-            phone: {{ Js::from($sale->client?->phone ?? '') }},
-        },
-        product: {
-            name:   {{ Js::from($sale->product?->name ?? '-') }},
-            brand:  {{ Js::from($sale->product?->brand ?? '') }},
-            model:  {{ Js::from($sale->product?->model_year ?? '') }},
-            serial: {{ Js::from($sale->product?->serial_number ?? '') }},
-        },
-        branch:      {{ Js::from($sale->branch?->name ?? '') }},
-        branchPhone: {{ Js::from($sale->branch?->phone ?? '') }},
-        company:     {{ Js::from($sale->company?->name ?? '') }},
-        createdBy: {{ Js::from($sale->createdBy?->name ?? '') }},
-        downPayment:          {{ (float) ($sale->down_payment ?? 0) }},
-        creditAdditionalPct:  {{ (float) ($sale->credit_additional_percentage ?? 0) }},
-        creditAdditionalAmt:  {{ (float) ($sale->credit_additional_amount ?? 0) }},
-        creditTotal:          {{ (float) ($sale->credit_additional_amount ?? 0) > 0 ? round((float)$sale->amount + (float)$sale->credit_additional_amount, 2) : (float)$sale->amount }},
-        installments: @json($sale->isCredit() ? $sale->installments->map(fn($i) => ['no' => $i->installment_no, 'due' => $i->due_date?->format('d/m/Y') ?? '-', 'amount' => (float) $i->amount]) : []),
-    };
-
-    window.printSaleReceipt = function () {
-        const fmt = n => '{{ $currencySymbol }} ' + Number(n).toLocaleString('es-BO', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
-        const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-
-        /* ── credit breakdown + installments block ── */
-        let creditBlock = '';
-        if (sale.isCredit) {
-            const balance = Math.max(0, sale.creditTotal - sale.downPayment);
-
-            // Desglose financiero
-            const finRows = `
-                <tr>
-                    <td colspan="2" style="font-size:12px;padding:1.5px 0;">Precio base</td>
-                    <td style="font-size:12px;padding:1.5px 0;text-align:right;">${fmt(sale.amount)}</td>
-                </tr>
-                ${sale.creditAdditionalAmt > 0 ? `
-                <tr>
-                    <td colspan="2" style="font-size:12px;padding:1.5px 0;">Recargo crédito (${sale.creditAdditionalPct}%)</td>
-                    <td style="font-size:12px;padding:1.5px 0;text-align:right;">+ ${fmt(sale.creditAdditionalAmt)}</td>
-                </tr>
-                <tr>
-                    <td colspan="2" style="font-size:12px;padding:1.5px 0;font-weight:700;">Total financiado</td>
-                    <td style="font-size:12px;padding:1.5px 0;text-align:right;font-weight:700;">${fmt(sale.creditTotal)}</td>
-                </tr>` : ''}
-                ${sale.downPayment > 0 ? `
-                <tr>
-                    <td colspan="2" style="font-size:12px;padding:1.5px 0;">Cuota inicial (al contado)</td>
-                    <td style="font-size:12px;padding:1.5px 0;text-align:right;font-weight:700;">- ${fmt(sale.downPayment)}</td>
-                </tr>
-                <tr>
-                    <td colspan="2" style="font-size:12px;padding:1.5px 0;font-weight:700;">Saldo en cuotas</td>
-                    <td style="font-size:12px;padding:1.5px 0;text-align:right;font-weight:700;">${fmt(balance)}</td>
-                </tr>` : ''}`;
-
-            // Plan de cuotas
-            const instRows = sale.installments.length ? `
-                <tr><td colspan="3" style="padding:3px 0 2px;border-top:1px dashed #000;"></td></tr>
-                <tr><td colspan="3" style="font-size:12px;font-weight:700;text-align:center;padding-bottom:2px;letter-spacing:.05em;">PLAN DE CUOTAS</td></tr>
-                <tr>
-                    <td style="font-size:12px;color:#555;padding-bottom:1px;">Cuota</td>
-                    <td style="font-size:12px;color:#555;padding-bottom:1px;text-align:center;">Vencimiento</td>
-                    <td style="font-size:12px;color:#555;padding-bottom:1px;text-align:right;">Monto</td>
-                </tr>
-                ${sale.installments.map(i => `
-                    <tr>
-                        <td style="font-size:12px;padding:1.5px 0;">Cuota ${esc(i.no)}</td>
-                        <td style="font-size:12px;padding:1.5px 0;text-align:center;">${esc(i.due)}</td>
-                        <td style="font-size:12px;padding:1.5px 0;text-align:right;">${fmt(i.amount)}</td>
-                    </tr>`).join('')}` : '';
-
-            creditBlock = `<table>${finRows}${instRows}</table><hr class="sep">`;
-        }
-
-        const html = `<!DOCTYPE html>
-<html lang="es">
-<head>
-<meta charset="UTF-8">
-<title>Recibo VE-${esc(sale.id)}</title>
-<style>
-  * { margin:0; padding:0; box-sizing:border-box; font-weight:900 !important; color:#000 !important; }
-  @page { margin: 4mm 3mm; size: 80mm auto; }
-
-  /* ── Pantalla: fondo gris, recibo centrado con sombra ── */
-  @media screen {
-    html { background: #e5e7eb; min-height: 100%; }
-    body {
-      font-family: 'Courier New', Courier, monospace;
-      font-size: 12px;
-      color: #000;
-      width: 76mm;
-      margin: 24px auto;
-      background: #fff;
-      padding: 10px 10px 18px;
-      box-shadow: 0 4px 24px rgba(0,0,0,.22);
-      border-radius: 3px;
-    }
-  }
-
-  /* ── Impresión: sin adornos ── */
-  @media print {
-    html, body { background: #fff !important; box-shadow: none !important; }
-    body {
-      font-family: 'Courier New', Courier, monospace;
-      font-size: 12px;
-      color: #000;
-      width: 72mm;
-      margin: 0;
-      padding: 0;
-    }
-  }
-
-  .center  { text-align: center; }
-  .right   { text-align: right; }
-  .bold    { font-weight: 700; }
-  .sep     { border:none; border-top: 1px dashed #000; margin: 5px 0; }
-  .sep-sol { border:none; border-top: 1px solid #000; margin: 5px 0; }
-  .row     { display: flex; justify-content: space-between; margin: 1.5px 0; }
-  .row .lbl{ color: #444; }
-  .total-box {
-    border: 1px solid #000;
-    border-radius: 3px;
-    padding: 5px 6px;
-    margin: 6px 0;
-    text-align: center;
-  }
-  .total-box .lbl { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; }
-  .total-box .amt { font-size: 22px; font-weight: 900; letter-spacing: -.01em; }
-  table { width: 100%; border-collapse: collapse; }
-  .sig-line { border-top: 1px solid #000; margin-top: 2px; width: 60%; display: inline-block; }
-</style>
-</head>
-<body>
-
-  {{-- Company / header --}}
-  <div class="center bold" style="font-size:15px;letter-spacing:.04em;">${sale.company ? esc(sale.company).toUpperCase() : 'RECIBO DE VENTA'}</div>
-  ${sale.branch ? `<div class="center" style="font-size:12px;margin-top:1px;">${esc(sale.branch)}</div>` : ''}
-  ${sale.branchPhone ? `<div class="center" style="font-size:12px;">${esc(sale.branchPhone)}</div>` : ''}
-  <hr class="sep-sol" style="margin-top:4px;">
-
-  <div class="center bold" style="font-size:13px;letter-spacing:.08em;">RECIBO DE VENTA</div>
-  <div class="center" style="font-size:12px;margin-top:1px;">N° VE-${esc(sale.id)}</div>
-  <div class="center" style="font-size:12px;">${esc(sale.date)}${sale.time ? '  ' + esc(sale.time) : ''}</div>
-  <hr class="sep">
-
-  {{-- Client --}}
-  <div class="bold" style="font-size:12px;letter-spacing:.05em;margin-bottom:2px;">CLIENTE</div>
-  <div class="row"><span>${esc(sale.client.name)}</span></div>
-  ${sale.client.ci    ? `<div class="row"><span class="lbl">CI/NIT:</span><span>${esc(sale.client.ci)}</span></div>` : ''}
-  ${sale.client.phone ? `<div class="row"><span class="lbl">Tel:</span><span>${esc(sale.client.phone)}</span></div>` : ''}
-  <hr class="sep">
-
-  {{-- Product --}}
-  <div class="bold" style="font-size:12px;letter-spacing:.05em;margin-bottom:2px;">PRODUCTO</div>
-  <div style="font-size:12px;font-weight:700;">${esc(sale.product.name)}</div>
-  ${sale.product.brand  ? `<div class="row"><span class="lbl">Marca:</span><span>${esc(sale.product.brand)}</span></div>` : ''}
-  ${sale.product.model  ? `<div class="row"><span class="lbl">Modelo:</span><span>${esc(sale.product.model)}</span></div>` : ''}
-  ${sale.product.serial ? `<div class="row"><span class="lbl">Serial:</span><span>${esc(sale.product.serial)}</span></div>` : ''}
-  <hr class="sep">
-
-  {{-- Total --}}
-  <div class="total-box">
-    <div class="lbl">${sale.isCredit ? 'TOTAL FINANCIADO' : 'TOTAL A PAGAR'}</div>
-    <div class="amt">${fmt(sale.isCredit ? sale.creditTotal : sale.amount)}</div>
-    <div style="font-size:12px;margin-top:2px;">Forma de pago: <strong>${esc(sale.paymentType)}</strong></div>
-  </div>
-
-  {{-- Desglose crédito + cuotas --}}
-  ${creditBlock}
-
-  {{-- Notes --}}
-  ${sale.notes ? `<div class="row" style="margin-bottom:3px;"><span class="lbl" style="font-size:12px;">Notas:</span></div><div style="font-size:12px;">${esc(sale.notes)}</div><hr class="sep">` : ''}
-
-  {{-- Footer --}}
-  ${sale.createdBy ? `<div class="row"><span class="lbl">Atendido por:</span><span>${esc(sale.createdBy)}</span></div>` : ''}
-  <hr class="sep" style="margin-top:8px;">
-  <div class="center" style="font-size:12px;margin:4px 0 6px;">¡Gracias por su compra!</div>
-
-  <div class="center" style="margin-top:10px;">
-    <div class="sig-line"></div>
-    <div style="font-size:12px;margin-top:2px;">Firma del cliente</div>
-  </div>
-
-</body>
-</html>`;
-
-        const win = window.open('', '_blank', 'width=760,height=680,toolbar=0,menubar=0,status=0,scrollbars=1');
-        if (!win) { alert('Permite las ventanas emergentes para imprimir el recibo.'); return; }
-        win.document.write(html);
-        win.document.close();
-        win.focus();
-        setTimeout(function () { win.print(); }, 350);
-    };
-})();
-</script>
-@endpush
 
 {{-- ── Modal: Eliminar Venta (reingreso a inventario + reversión de caja) ── --}}
 @if($sale->status === 'completed' && ($canDeleteNow || $canDelegate))
@@ -1013,7 +821,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
                 {{-- Aviso: el usuario actual está autorizado puntualmente --}}
                 @if($myGrant && !$canDeleteSale)
-                    <div class="d-flex align-items-start gap-2 p-3 rounded-3 mb-3" style="background:#f0fdf4;border:1px solid #bbf7d0;font-size:var(--fs-sm);color:#166534;">
+                    <div class="k-callout tone-success">
                         <i class="bi bi-shield-check flex-shrink-0 mt-1"></i>
                         <div>
                             <strong>{{ $myGrant->grantedBy?->personal?->full_name ?? $myGrant->grantedBy?->name ?? 'Un responsable' }}</strong>
@@ -1043,12 +851,12 @@ document.addEventListener('DOMContentLoaded', function () {
                     {{-- Tab 1: eliminar yo mismo --}}
                     @if($canDeleteNow)
                     <div class="tab-pane fade show active" id="sd-tab-self" role="tabpanel">
-                        <div class="d-flex align-items-start gap-2 p-3 rounded-3 mb-3" style="background:#fff7ed;border:1px solid #fed7aa;font-size:var(--fs-sm);color:#9a3412;">
+                        <div class="k-callout tone-warning">
                             <i class="bi bi-exclamation-triangle-fill flex-shrink-0 mt-1 fs-sm"></i>
                             <div><strong>Esta acción no se puede deshacer.</strong> Se reingresará el producto al inventario y se generará un egreso en caja por el monto cobrado.</div>
                         </div>
                         @if($sale->isCredit())
-                        <div class="d-flex align-items-start gap-2 p-3 rounded-3 mb-3" style="background:#eff6ff;border:1px solid #bfdbfe;font-size:var(--fs-sm);color:#1e40af;">
+                        <div class="k-callout tone-info">
                             <i class="bi bi-info-circle-fill flex-shrink-0 mt-1 fs-sm"></i>
                             <div>Venta al <strong>Crédito</strong>: solo se revertirán las cuotas <strong>ya cobradas</strong>. Las cuotas pendientes serán anuladas.</div>
                         </div>
@@ -1078,7 +886,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     {{-- Tab 2: autorizar a otro usuario --}}
                     @if($canDelegate)
                     <div class="tab-pane fade {{ $canDeleteNow ? '' : 'show active' }}" id="sd-tab-grant" role="tabpanel">
-                        <div class="d-flex align-items-start gap-2 p-3 rounded-3 mb-3" style="background:#eff6ff;border:1px solid #bfdbfe;font-size:var(--fs-sm);color:#1e40af;">
+                        <div class="k-callout tone-info">
                             <i class="bi bi-info-circle-fill flex-shrink-0 mt-1"></i>
                             <div>El usuario podrá eliminar <strong>solo esta venta</strong>, <strong>una única vez</strong>. La autorización <strong>vence en 24 horas</strong>.</div>
                         </div>

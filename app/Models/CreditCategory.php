@@ -27,6 +27,7 @@ class CreditCategory extends Model
         'penalty_rate',
         'penalty_fixed_amount',
         'active',
+        'form_type',
     ];
 
     protected $casts = [
@@ -39,10 +40,57 @@ class CreditCategory extends Model
         'deleted_at' => 'datetime',
     ];
 
+    /*
+     * DISEÑO del formulario de la prenda (NO es el id de la categoría).
+     * Se obtiene con CreditCategory::layoutFor($categoryId) a partir de form_type,
+     * así cada empresa puede tener sus propias categorías de vehículos, joyas, etc.
+     */
     const CATEGORIA_VEHICULO = 1;
     const CATEGORIA_JOYAS = 2;
     const CATEGORIA_GARRAFAS = 3;
     const CATEGORIA_ARTICULOS = 4;
+
+    /** form_type => diseño del formulario. */
+    public const FORM_TYPES = [
+        'vehicle' => self::CATEGORIA_VEHICULO,
+        'jewelry' => self::CATEGORIA_JOYAS,
+        'gas' => self::CATEGORIA_GARRAFAS,
+        'article' => self::CATEGORIA_ARTICULOS,
+    ];
+
+    public const FORM_TYPE_LABELS = [
+        'vehicle' => 'Vehículo (placa, chasis, motor)',
+        'jewelry' => 'Joya (material, quilates, peso)',
+        'gas' => 'Garrafa',
+        'article' => 'Artículo (marca, modelo, serie)',
+    ];
+
+    /** @var array<int, int> */
+    private static array $layoutCache = [];
+
+    /** Diseño de formulario (1 vehículo, 2 joya, 3 garrafa, 4 artículo) de una categoría por su id. */
+    public static function layoutFor(int|string|null $categoryId): int
+    {
+        $id = (int) $categoryId;
+        if ($id <= 0) {
+            return self::CATEGORIA_ARTICULOS;
+        }
+
+        return self::$layoutCache[$id] ??= self::FORM_TYPES[
+            static::withoutGlobalScopes()->withTrashed()->whereKey($id)->value('form_type') ?? 'article'
+        ] ?? self::CATEGORIA_ARTICULOS;
+    }
+
+    public function getLayoutAttribute(): int
+    {
+        return self::FORM_TYPES[$this->form_type ?? 'article'] ?? self::CATEGORIA_ARTICULOS;
+    }
+
+    /** Vehículos y joyas permiten editar el interés al crear el préstamo. */
+    public function interestRateEditable(): bool
+    {
+        return in_array($this->layout, [self::CATEGORIA_VEHICULO, self::CATEGORIA_JOYAS], true);
+    }
 
     /** Íconos que se pueden elegir para una categoría (clase de Bootstrap Icons => nombre). */
     const ICONS = [
@@ -83,10 +131,12 @@ class CreditCategory extends Model
     {
         $name = mb_strtoupper((string) $name);
 
+        $layout = $id ? self::layoutFor($id) : null;
+
         return match (true) {
-            $id === self::CATEGORIA_VEHICULO => 'bi-truck',
-            $id === self::CATEGORIA_JOYAS => 'bi-gem',
-            $id === self::CATEGORIA_GARRAFAS => 'bi-fire',
+            $layout === self::CATEGORIA_VEHICULO => 'bi-truck',
+            $layout === self::CATEGORIA_JOYAS => 'bi-gem',
+            $layout === self::CATEGORIA_GARRAFAS => 'bi-fire',
             str_contains($name, 'CELULAR') || str_contains($name, 'TELEF') => 'bi-phone',
             str_contains($name, 'COMPU') || str_contains($name, 'LAPTOP') => 'bi-laptop',
             str_contains($name, 'HELADER') || str_contains($name, 'REFRI') => 'bi-snow',

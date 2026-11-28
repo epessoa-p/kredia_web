@@ -648,11 +648,11 @@
                 </div>
             </div>
             <div class="modal-body px-4 pt-3 pb-0">
-                <div class="d-flex align-items-start gap-2 p-3 rounded-3 mb-3" style="background:#fff7ed;border:1px solid #fed7aa;font-size:var(--fs-sm);color:#9a3412;">
+                <div class="k-callout tone-warning">
                     <i class="bi bi-exclamation-triangle-fill flex-shrink-0 mt-1 fs-sm"></i>
                     <div><strong>Esta acción no se puede deshacer.</strong> Se reingresará el producto al inventario y se generará un egreso en caja por el monto cobrado.</div>
                 </div>
-                <div id="srm-credit-notice" class="d-flex align-items-start gap-2 p-3 rounded-3 mb-3 d-none" style="background:#eff6ff;border:1px solid #bfdbfe;font-size:var(--fs-sm);color:#1e40af;">
+                <div id="srm-credit-notice" class="k-callout tone-info d-none">
                     <i class="bi bi-info-circle-fill flex-shrink-0 mt-1 fs-sm"></i>
                     <div>Venta al <strong>Crédito</strong>: solo se revertirán las cuotas <strong>ya cobradas</strong>. Las cuotas pendientes serán anuladas.</div>
                 </div>

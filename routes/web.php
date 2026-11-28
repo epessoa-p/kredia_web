@@ -24,10 +24,8 @@ use App\Http\Controllers\Sales\SaleController;
 use App\Http\Controllers\Sales\SaleInstallmentController;
 use App\Http\Controllers\Inventory\InventoryController;
 use App\Http\Controllers\Catalogs\CatalogController;
-use App\Http\Controllers\DocumentTemplates\DocumentTemplateController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\Reports\ReportController;
-use App\Http\Controllers\Capital\CapitalController;
 use App\Http\Controllers\HelpController;
 use Illuminate\Support\Facades\Route;
 
@@ -172,6 +170,55 @@ Route::middleware('auth')->group(function () {
         Route::post('/{warehouse}/movements', [WarehouseController::class, 'storeMovement'])->name('movements.store')->middleware('check-permission:warehouses.edit');
     });
 
+    // Recordatorios por WhatsApp (módulo de plan "notifications")
+    // Mi empresa: datos, logo, configuración y plan de la empresa activa (lo edita su administrador).
+    Route::middleware('check-permission:my-company.edit')->prefix('mi-empresa')->name('my-company.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Settings\MyCompanyController::class, 'edit'])->name('edit');
+        Route::put('/', [\App\Http\Controllers\Settings\MyCompanyController::class, 'update'])->name('update');
+    });
+
+    Route::middleware(['plan:notifications', 'check-permission:notifications.manage'])->prefix('settings/whatsapp')->name('settings.whatsapp.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Settings\WhatsAppSettingsController::class, 'edit'])->name('edit');
+        Route::put('/', [\App\Http\Controllers\Settings\WhatsAppSettingsController::class, 'update'])->name('update');
+        Route::post('/test', [\App\Http\Controllers\Settings\WhatsAppSettingsController::class, 'test'])->name('test');
+    });
+
+    // ── Finanzas: cuentas (plan "finance"), gastos, categorías de gasto y proveedores ──
+    Route::prefix('finanzas')->name('finance.')->group(function () {
+        $acc = \App\Http\Controllers\Finance\AccountController::class;
+        Route::middleware('plan:finance')->group(function () use ($acc) {
+            Route::get('/cuentas', [$acc, 'index'])->name('accounts.index')->middleware('check-permission:accounts.view');
+            Route::get('/cuentas/nueva', [$acc, 'create'])->name('accounts.create')->middleware('check-permission:accounts.create');
+            Route::post('/cuentas', [$acc, 'store'])->name('accounts.store')->middleware('check-permission:accounts.create');
+            Route::get('/cuentas/{account}', [$acc, 'show'])->name('accounts.show')->middleware('check-permission:accounts.view');
+            Route::get('/cuentas/{account}/editar', [$acc, 'edit'])->name('accounts.edit')->middleware('check-permission:accounts.edit');
+            Route::put('/cuentas/{account}', [$acc, 'update'])->name('accounts.update')->middleware('check-permission:accounts.edit');
+            Route::delete('/cuentas/{account}', [$acc, 'destroy'])->name('accounts.destroy')->middleware('check-permission:accounts.delete');
+            Route::post('/cuentas/{account}/movimientos', [$acc, 'storeMovement'])->name('accounts.movements.store')->middleware('check-permission:account-movements.create');
+            Route::post('/cuentas/{account}/transferir', [$acc, 'transfer'])->name('accounts.transfer')->middleware('check-permission:account-movements.create');
+            Route::patch('/movimientos/{movement}/anular', [$acc, 'cancelMovement'])->name('movements.cancel')->middleware('check-permission:account-movements.delete');
+
+            $sup = \App\Http\Controllers\Finance\SupplierController::class;
+            Route::get('/proveedores', [$sup, 'index'])->name('suppliers.index')->middleware('check-permission:suppliers.view');
+            Route::post('/proveedores', [$sup, 'store'])->name('suppliers.store')->middleware('check-permission:suppliers.create');
+            Route::put('/proveedores/{supplier}', [$sup, 'update'])->name('suppliers.update')->middleware('check-permission:suppliers.edit');
+            Route::delete('/proveedores/{supplier}', [$sup, 'destroy'])->name('suppliers.destroy')->middleware('check-permission:suppliers.delete');
+        });
+
+        $exp = \App\Http\Controllers\Finance\ExpenseController::class;
+        Route::get('/gastos', [$exp, 'index'])->name('expenses.index')->middleware('check-permission:expenses.view');
+        Route::get('/gastos/nuevo', [$exp, 'create'])->name('expenses.create')->middleware('check-permission:expenses.create');
+        Route::post('/gastos', [$exp, 'store'])->name('expenses.store')->middleware('check-permission:expenses.create');
+        Route::get('/gastos/{expense}', [$exp, 'show'])->name('expenses.show')->middleware('check-permission:expenses.view');
+        Route::patch('/gastos/{expense}/anular', [$exp, 'cancel'])->name('expenses.cancel')->middleware('check-permission:expenses.delete');
+
+        $cat = \App\Http\Controllers\Finance\ExpenseCategoryController::class;
+        Route::get('/categorias-gasto', [$cat, 'index'])->name('expense-categories.index')->middleware('check-permission:expense-categories.view');
+        Route::post('/categorias-gasto', [$cat, 'store'])->name('expense-categories.store')->middleware('check-permission:expense-categories.create');
+        Route::put('/categorias-gasto/{expenseCategory}', [$cat, 'update'])->name('expense-categories.update')->middleware('check-permission:expense-categories.edit');
+        Route::delete('/categorias-gasto/{expenseCategory}', [$cat, 'destroy'])->name('expense-categories.destroy')->middleware('check-permission:expense-categories.delete');
+    });
+
     // Cash Registers (Cajas)
     Route::middleware('check-permission:cash-registers.view')->prefix('admin/cash-registers')->name('cash-registers.')->group(function () {
         Route::get('/', [CashRegisterController::class, 'index'])->name('index');
@@ -226,11 +273,9 @@ Route::middleware('auth')->group(function () {
         Route::post('/{loan}/interest-payment/{interestPayment}/restore', [LoanActionController::class, 'restoreInterestPayment'])->name('interest.restore')->middleware('check-permission:loans.interest.restore')->withTrashed();
         Route::get('/{loan}/contract', [LoanContractController::class, 'edit'])->name('contract.edit');
         Route::post('/{loan}/contract', [LoanContractController::class, 'update'])->name('contract.update')->middleware('check-permission:loans.edit');
-        Route::get('/{loan}/contract/download/pdf', [LoanContractController::class, 'downloadPdf'])->name('contract.download.pdf');
-        Route::post('/{loan}/contract/download/pdf', [LoanContractController::class, 'downloadPdf'])->middleware('check-permission:loans.edit');
+        // Versión anterior guardada (contratos hechos antes de las plantillas únicas) y descarga en Word.
+        Route::get('/{loan}/contract/previous', [LoanContractController::class, 'previous'])->name('contract.previous');
         Route::get('/{loan}/contract/download/word', [LoanContractController::class, 'downloadWord'])->name('contract.download.word');
-        Route::post('/{loan}/contract/download/word', [LoanContractController::class, 'downloadWord'])->middleware('check-permission:loans.edit');
-        Route::get('/{loan}/contract/download/excel', [LoanContractController::class, 'downloadExcel'])->name('contract.download.excel');
         Route::get('/{loan}', [LoanController::class, 'show'])->name('show')->withTrashed();
         Route::get('/{loan}/edit', [LoanController::class, 'edit'])->name('edit')->middleware('check-permission:loans.edit');
         Route::put('/{loan}', [LoanController::class, 'update'])->name('update')->middleware('check-permission:loans.edit');
@@ -269,18 +314,22 @@ Route::middleware('auth')->group(function () {
         Route::get('/installments/{installment}/receipt', [SaleInstallmentController::class, 'receipt'])->name('installments.receipt');
     });
 
-    // Document Templates
-    Route::middleware('check-permission:document-templates.view')->prefix('document-templates')->name('document-templates.')->group(function () {
-        Route::get('/', [DocumentTemplateController::class, 'index'])->name('index');
-        Route::get('/create', [DocumentTemplateController::class, 'create'])->name('create')->middleware('check-permission:document-templates.create');
-        Route::post('/', [DocumentTemplateController::class, 'store'])->name('store')->middleware('check-permission:document-templates.create');
-        Route::get('/{documentTemplate}/download/word', [DocumentTemplateController::class, 'downloadWord'])->name('download.word');
-        Route::get('/{documentTemplate}/export/pdf', [DocumentTemplateController::class, 'exportPdf'])->name('export.pdf');
-        Route::get('/{documentTemplate}', [DocumentTemplateController::class, 'show'])->name('show');
-        Route::get('/{documentTemplate}/edit', [DocumentTemplateController::class, 'edit'])->name('edit')->middleware('check-permission:document-templates.edit');
-        Route::put('/{documentTemplate}', [DocumentTemplateController::class, 'update'])->name('update')->middleware('check-permission:document-templates.edit');
-        Route::delete('/{documentTemplate}', [DocumentTemplateController::class, 'destroy'])->name('destroy')->middleware('check-permission:document-templates.delete');
-        Route::post('/{documentTemplate}/apply-to-loan', [DocumentTemplateController::class, 'applyToLoan'])->name('apply-to-loan')->middleware('check-permission:document-templates.edit');
+    // Impresión: 4 documentos únicos (contratos de préstamo, compra y venta a crédito, y el recibo).
+    // El permiso de cada documento se valida en el controlador (préstamos, compras o ventas).
+    Route::prefix('print')->name('print.')->controller(\App\Http\Controllers\Printing\PrintController::class)->group(function () {
+        Route::get('/loans/{loan}/contract', 'loanContract')->name('loan-contract');
+        Route::get('/purchases/{purchase}/contract', 'purchaseContract')->name('purchase-contract');
+        Route::get('/sales/{sale}/contract', 'saleContract')->name('sale-contract');
+        Route::get('/receipt/{type}/{id}', 'receipt')->whereNumber('id')->name('receipt');
+    });
+
+    // Plantillas de impresión: textos y opciones de cada documento para la empresa.
+    Route::middleware('check-permission:document-templates.view')->prefix('settings/printing')->name('print-settings.')->group(function () {
+        $ps = \App\Http\Controllers\Settings\PrintSettingsController::class;
+        Route::get('/', [$ps, 'edit'])->name('edit');
+        Route::put('/{document}', [$ps, 'update'])->name('update')->middleware('check-permission:document-templates.edit');
+        Route::delete('/{document}', [$ps, 'reset'])->name('reset')->middleware('check-permission:document-templates.edit');
+        Route::match(['post', 'put'], '/{document}/preview', [$ps, 'preview'])->name('preview');
     });
 
     // Clients Module
@@ -337,13 +386,6 @@ Route::middleware('auth')->group(function () {
         Route::get('/warehouses', [ExportController::class, 'warehouses'])->name('warehouses')->middleware('check-permission:warehouses.view');
         Route::get('/movements', [ExportController::class, 'movements'])->name('movements')->middleware('check-permission:reports.view');
         Route::get('/closures', [ExportController::class, 'closures'])->name('closures')->middleware('check-permission:reports.view');
-    });
-
-    // Capital Module
-    Route::middleware('plan:capital')->prefix('capital')->name('capital.')->group(function () {
-        Route::get('/',            [CapitalController::class, 'index'])->name('index')->middleware('check-permission:capital.view');
-        Route::post('/',           [CapitalController::class, 'store'])->name('store')->middleware('check-permission:capital.create');
-        Route::delete('/{capital}',[CapitalController::class, 'destroy'])->name('destroy')->middleware('check-permission:capital.create');
     });
 
     // Reports Module

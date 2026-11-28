@@ -79,6 +79,7 @@
 .mod-catalogs    { --mod-color: #0d9488; }
 .mod-reports     { --mod-color: #4f46e5; }
 .mod-capital     { --mod-color: #059669; }
+.mod-finance     { --mod-color: #b45309; }
 .mod-admin       { --mod-color: #475569; }
 .mod-platform    { --mod-color: #0f172a; }
 [class*="mod-"] {
@@ -524,3 +525,87 @@ input[type="text"]:not(.no-upper),
 input:not([type]):not(.no-upper),
 textarea:not(.no-upper) { text-transform: uppercase; }
 input::placeholder, textarea::placeholder { text-transform: none; }
+
+/* ── 11. Pestañas estándar (<x-tabs>) ──────────────────────────────── */
+.k-tabs {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 2px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    border-bottom: 1px solid var(--k-border);
+    margin-bottom: 1rem;
+    scrollbar-width: thin;
+}
+.k-tabs .nav-link {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    white-space: nowrap;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    padding: .55rem .85rem;
+    margin-bottom: -1px;
+    color: var(--k-text-muted);
+    font-size: var(--fs-sm);
+    font-weight: 600;
+    background: transparent;
+}
+.k-tabs .nav-link:hover { color: var(--k-text); background: var(--mod-bg); }
+.k-tabs .nav-link.active { color: var(--mod-color); border-bottom-color: var(--mod-color); background: transparent; }
+.k-tabs .nav-link .k-tab-badge {
+    font-size: var(--fs-xs);
+    padding: 0 7px;
+    border-radius: 999px;
+    background: var(--mod-bg);
+    color: var(--mod-color);
+}
+
+/* ── 12. Avisos de color (<x-callout>) ─────────────────────────────── */
+.k-callout {
+    --callout-color: var(--k-primary);
+    display: flex;
+    gap: .7rem;
+    align-items: flex-start;
+    padding: .75rem .9rem;
+    border-radius: var(--k-radius-lg);
+    border: 1px solid color-mix(in srgb, var(--callout-color) 30%, white);
+    border-left: 4px solid var(--callout-color);
+    background: color-mix(in srgb, var(--callout-color) 7%, white);
+    color: var(--k-text);
+    font-size: var(--fs-sm);
+    margin-bottom: 1rem;
+}
+.k-callout > .bi { color: var(--callout-color); font-size: var(--fs-md); line-height: 1.2; flex-shrink: 0; }
+.k-callout-title { font-weight: 700; font-size: var(--fs-base); margin-bottom: .1rem; color: var(--k-text); }
+.k-callout-body > :last-child { margin-bottom: 0; }
+.k-callout.tone-info    { --callout-color: var(--k-info); }
+.k-callout.tone-success { --callout-color: var(--k-success); }
+.k-callout.tone-warning { --callout-color: var(--k-warning); }
+.k-callout.tone-danger  { --callout-color: var(--k-danger); }
+.k-callout.tone-module  { --callout-color: var(--mod-color); }
+.k-callout.tone-muted   { --callout-color: #64748b; }
+
+/* ── 13. Finanzas: cuentas, extracto, origen del dinero y servicios básicos ── */
+.fin-total { display: flex; align-items: baseline; gap: .5rem; flex-wrap: wrap; }
+.fin-total .kpi-value { color: var(--mod-color); }
+.fin-account { display: flex; gap: .75rem; align-items: center; padding: .9rem 1rem; background: #fff; border: 1px solid var(--k-border); border-radius: var(--k-radius-lg); box-shadow: var(--k-shadow); color: inherit; text-decoration: none; height: 100%; }
+.fin-account:hover { border-color: var(--mod-border); }
+.fin-account.is-inactive { opacity: .6; }
+.fin-account-icon { width: 2.5rem; height: 2.5rem; border-radius: var(--k-radius); display: grid; place-items: center; background: var(--mod-bg); color: var(--mod-color); font-size: var(--fs-md); flex-shrink: 0; }
+.fin-account-name { font-weight: 700; font-size: var(--fs-base); }
+.fin-account-meta { font-size: var(--fs-xs); color: var(--k-text-muted); }
+.fin-account-balance { margin-left: auto; font-weight: 700; font-size: var(--fs-md); white-space: nowrap; }
+.fin-balance-big { font-size: var(--fs-xl); font-weight: 800; color: var(--mod-color); line-height: 1.1; }
+.fin-in { color: var(--k-success, #16a34a); }
+.fin-out { color: var(--k-danger, #dc2626); }
+tr.is-cancelled td { text-decoration: line-through; color: var(--k-text-muted); }
+tr.is-cancelled td.no-strike { text-decoration: none; }
+.fin-source { border: 1px solid var(--k-border); border-radius: var(--k-radius-lg); padding: .75rem; background: #fff; }
+.fin-source .list-group-item { font-size: var(--fs-sm); cursor: pointer; }
+.fin-source .list-group-item.active { background: var(--mod-bg); color: var(--k-text); border-color: var(--mod-border); }
+.fin-basics-row { display: flex; align-items: center; gap: .75rem; padding: .6rem 0; border-top: 1px solid var(--k-border); }
+.fin-basics-row:first-child { border-top: 0; }
+.fin-basics-row .bi-check-circle-fill { color: var(--k-success, #16a34a); }
+.fin-basics-row .bi-clock-history { color: #ea580c; }

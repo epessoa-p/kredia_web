@@ -83,6 +83,38 @@ class CashSessionService
         'operating_expense' => 'Otro gasto operativo',
     ];
 
+    /**
+     * Opciones de gasto de la empresa para formularios y la app: sus tipos (Luz, Agua…) con clave
+     * "type:ID", más "Pago a personal" (fijo, exige elegir al personal). Si la empresa no tiene
+     * tipos configurados, se ofrecen los genéricos de siempre.
+     *
+     * @return \Illuminate\Support\Collection<int, array{key: string, label: string, group: string}>
+     */
+    public function expenseOptions(?int $companyId): Collection
+    {
+        // Solo las categorías sin destinatario (generales y servicios); "Pago a personal" va aparte y
+        // los pagos a proveedores se registran desde Gastos (piden elegir al proveedor).
+        $types = $companyId
+            ? \App\Models\ExpenseType::forCompany($companyId)->where('active', true)->where('payee', 'none')
+                ->orderBy('recurring', 'desc')->orderBy('sort_order')->orderBy('name')->get()
+            : collect();
+
+        $options = $types->map(fn ($t) => [
+            'key' => $t->option_key,
+            'label' => $t->display_name,
+            'group' => $t->recurring ? 'Servicio' : 'Gasto operativo',
+        ]);
+
+        if ($options->isEmpty()) {
+            $options = collect([
+                ['key' => 'service_expense', 'label' => self::EXPENSE_CATEGORIES['service_expense'], 'group' => 'Servicio'],
+                ['key' => 'operating_expense', 'label' => self::EXPENSE_CATEGORIES['operating_expense'], 'group' => 'Gasto operativo'],
+            ]);
+        }
+
+        return $options->push(['key' => 'staff_payment', 'label' => self::EXPENSE_CATEGORIES['staff_payment'], 'group' => 'Personal'])->values();
+    }
+
     /** Personal activo de la empresa (destinatarios del gasto "Pago a personal"). */
     public function expensePersonals(int $companyId): Collection
     {
@@ -99,57 +131,62 @@ class CashSessionService
      */
     public function registerExpense(CashRegisterSession $session, int $userId, string $category, ?int $personalId, float $amount, ?string $notes): CashMovement
     {
-        return DB::transaction(function () use ($session, $userId, $category, $personalId, $amount, $notes) {
-            // Bloquea la sesión: dos gastos simultáneos no pueden pasar ambos el tope de saldo.
-            $session = CashRegisterSession::with('cashRegister')->lockForUpdate()->findOrFail($session->id);
+        // Bloquea la sesión: dos gastos simultáneos no pueden pasar ambos el tope de saldo.
+        $session = CashRegisterSession::with(['cashRegister' => fn ($q) => $q->withoutGlobalScopes()])->findOrFail($session->id);
+        if ($session->closed_at) {
+            throw new CashSessionException('La caja ya está cerrada; no se puede registrar un gasto.');
+        }
+        $companyId = (int) $session->cashRegister?->company_id;
+        $registrar = app(\App\Services\Finance\ExpenseRegistrar::class);
 
-            if ($session->closed_at) {
-                throw new CashSessionException('La caja ya está cerrada; no se puede registrar un gasto.');
+        // Categoría: "type:ID" de la empresa; "staff_payment" = Pago a personal; las claves antiguas → OTROS GASTOS.
+        $expenseType = null;
+        if (str_starts_with($category, 'type:')) {
+            $expenseType = \App\Models\ExpenseType::forCompany($companyId)->where('active', true)->find((int) substr($category, 5));
+        } elseif ($category === 'staff_payment') {
+            $expenseType = $registrar->defaultCategory($companyId, 'staff');
+        } elseif (isset(self::EXPENSE_CATEGORIES[$category])) {
+            $expenseType = \App\Models\ExpenseType::forCompany($companyId)->where('active', true)->where('name', 'OTROS GASTOS')->first()
+                ?? \App\Models\ExpenseType::forCompany($companyId)->ofGroup('general')->where('active', true)->first();
+        }
+        if (!$expenseType || $expenseType->payee === 'supplier') {
+            throw new CashSessionException('Selecciona un tipo de gasto válido.', 'category');
+        }
+
+        $amount = round($amount, 2);
+        if ($amount <= 0) {
+            throw new CashSessionException('El monto debe ser mayor a 0.', 'amount');
+        }
+
+        // Pago a personal: el gasto queda vinculado al personal que recibe el pago.
+        $personal = null;
+        if ($expenseType->payee === 'staff') {
+            $personal = $personalId ? Personal::forCompany($companyId)->find($personalId) : null;
+            if (!$personal) {
+                throw new CashSessionException('Selecciona el personal al que se realiza el pago.', 'personal_id');
             }
-            if (!isset(self::EXPENSE_CATEGORIES[$category])) {
-                throw new CashSessionException('Selecciona un tipo de gasto válido.', 'category');
-            }
+        }
 
-            $companyId = $session->cashRegister?->company_id;
-            $amount = round($amount, 2);
-            if ($amount <= 0) {
-                throw new CashSessionException('El monto debe ser mayor a 0.', 'amount');
-            }
+        $notes = trim((string) $notes);
+        $description = $notes !== '' ? $notes
+            : ($registrar->autoDescription($expenseType, null, $personal, today()) ?? $expenseType->name);
 
-            // Tope por saldo: no se puede gastar más del efectivo disponible.
-            $available = $session->currentBalance();
-            if ($amount > $available) {
-                throw new CashSessionException('No hay suficiente efectivo en la caja; disponible ' . \App\Support\Currency::format($available, $session->cashRegister?->company) . '.', 'amount');
-            }
-
-            // Pago a personal: el movimiento queda vinculado al personal que recibe el pago.
-            $personal = null;
-            if ($category === 'staff_payment') {
-                $personal = $personalId
-                    ? Personal::where('id', $personalId)->where('company_id', $companyId)->first()
-                    : null;
-                if (!$personal) {
-                    throw new CashSessionException('Selecciona el personal al que se realiza el pago.', 'personal_id');
-                }
-            }
-
-            $label = self::EXPENSE_CATEGORIES[$category] . ($personal ? ' — ' . $personal->full_name : '');
-            $notes = trim((string) $notes);
-
-            return CashMovement::create([
+        try {
+            $expense = $registrar->record([
                 'company_id' => $companyId,
-                'cash_register_id' => $session->cash_register_id,
-                'cash_register_session_id' => $session->id,
-                'user_id' => $userId,
-                'type' => 'expense',
-                'category' => $category,
+                'branch_id' => $session->cashRegister?->branch_id,
+                'expense_type_id' => $expenseType->id,
+                'personal_id' => $personal?->id,
+                'description' => mb_substr($description, 0, 255),
                 'amount' => $amount,
-                'reference_type' => $personal ? Personal::class : CashRegisterSession::class,
-                'reference_id' => $personal ? $personal->id : $session->id,
-                'description' => $label . ($notes !== '' ? ' — ' . $notes : ''),
-                'movement_date' => now(),
-            ]);
-        });
+                'spent_on' => today()->toDateString(),
+                'source' => 'cash',
+            ], null, $session, $userId);
+        } catch (\App\Services\Finance\FinanceException $e) {
+            throw new CashSessionException($e->getMessage(), $e->field);
+        }
+
+        return $expense->cashMovement;
     }
 
     /**

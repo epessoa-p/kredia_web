@@ -4,6 +4,8 @@
 -- Las empresas existentes quedan en el plan "Empresa", activas y SIN vencimiento.
 -- =====================================================================
 
+SET NAMES utf8mb4;
+
 CREATE TABLE IF NOT EXISTS plans (
     id              BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
     name            VARCHAR(255) NOT NULL,

@@ -62,6 +62,9 @@
                             @endif
                         </td>
                         <td class="text-end text-nowrap">
+                            @if(!empty($item['whatsapp_url']))
+                                <x-icon-btn icon="whatsapp" label="Enviar recordatorio por WhatsApp" variant="success" :href="$item['whatsapp_url']" target="_blank" rel="noopener" />
+                            @endif
                             @if(!empty($item['client']['location_lat']))
                                 <x-icon-btn icon="geo-alt" label="Cómo llegar" :href="'https://www.google.com/maps/dir/?api=1&destination=' . $item['client']['location_lat'] . ',' . $item['client']['location_lng']" target="_blank" rel="noopener" />
                             @endif

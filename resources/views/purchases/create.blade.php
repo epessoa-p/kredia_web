@@ -243,7 +243,7 @@
                                     class="form-select form-select-sm @error('credit_category_id') is-invalid @enderror" required>
                                     <option value="">Seleccionar categoría...</option>
                                     @foreach($creditCategories as $category)
-                                        <option value="{{ $category->id }}" {{ (string) old('credit_category_id') === (string) $category->id ? 'selected' : '' }}>
+                                        <option value="{{ $category->id }}" data-layout="{{ $category->layout }}" {{ (string) old('credit_category_id') === (string) $category->id ? 'selected' : '' }}>
                                             {{ $category->name }}
                                         </option>
                                     @endforeach
@@ -816,7 +816,8 @@
 
             // Solo 1/2/3 tienen su propio layout; cualquier otra categoría usa el
             // genérico de Artículos (4).
-            const layoutCat = ['1', '2', '3'].includes(String(categoryId)) ? String(categoryId) : '4';
+            // El diseño viene del tipo de formulario de la categoría (data-layout), no de su id.
+            const layoutCat = String($categorySelect.find(`option[value="${categoryId}"]`).data('layout') || '4');
             const $activeFields = $(`#product-fields-${layoutCat}`);
             $activeFields.removeClass('d-none');
             $activeFields.find('input,select,textarea').prop('disabled', false);
@@ -867,7 +868,7 @@
                     // ignore storage errors
                 }
 
-                const preOpenedWindow = window.open('about:blank', 'purchase_auto_print_window', 'width=430,height=760');
+                const preOpenedWindow = window.open('about:blank', 'kredia_print_window', 'width=430,height=760');
                 if (!preOpenedWindow) {
                     return;
                 }

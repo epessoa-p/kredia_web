@@ -16,13 +16,15 @@ class Company extends Model
 
     protected $fillable = [
         'name', 'ruc', 'address', 'phone', 'email', 'logo', 'cover_image', 'description', 'active',
-        'interest_next_day', 'client_rating_settings', 'currency_symbol', 'max_interest_rate',
+        'interest_next_day', 'client_rating_settings', 'currency_symbol', 'max_interest_rate', 'whatsapp_settings',
     ];
 
     protected $casts = [
         'active' => 'boolean',
         'interest_next_day' => 'boolean',
         'client_rating_settings' => 'array',
+        // Credenciales de WhatsApp Cloud API: se guardan CIFRADAS con la APP_KEY.
+        'whatsapp_settings' => 'encrypted:array',
         'deleted_at' => 'datetime',
     ];
 
@@ -105,6 +107,32 @@ class Company extends Model
     {
         return $this->hasMany(Personal::class);
     }
+
+    /** Nunca exponer el token de WhatsApp en respuestas JSON (API). */
+    protected $hidden = ['whatsapp_settings'];
+
+    /** Logo de Kredia que se usa cuando la empresa no subió el suyo. */
+    public const DEFAULT_LOGO = 'brand/kredia-mark.svg';
+
+    /** URL del logo de la empresa o, si no subió uno, el de Kredia. */
+    public function getLogoUrlAttribute(): string
+    {
+        return $this->hasCustomLogo() ? asset('storage/' . $this->logo) : asset(self::DEFAULT_LOGO);
+    }
+
+    /** ¿Subió un logo y el archivo existe? (si el archivo falta se usa el de Kredia, no una imagen rota). */
+    public function hasCustomLogo(): bool
+    {
+        if (empty($this->logo)) {
+            return false;
+        }
+        $key = $this->logo;
+
+        return self::$logoExists[$key] ??= \Illuminate\Support\Facades\Storage::disk('public')->exists($key);
+    }
+
+    /** @var array<string,bool> memoria por petición de la existencia de los logos */
+    private static array $logoExists = [];
 
     public function subscription(): HasOne
     {

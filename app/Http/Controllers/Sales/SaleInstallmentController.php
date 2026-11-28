@@ -67,27 +67,17 @@ class SaleInstallmentController extends Controller
             return back()->withErrors(['error' => 'No fue posible registrar el pago. Intenta nuevamente.']);
         }
 
-        return redirect()->route('sales.installments.receipt', $installment);
+        return redirect()->route('sales.show', $sale)
+            ->with('success', 'Cuota ' . $installment->installment_no . ' pagada.')
+            ->with('print_doc', ['sale-installment', $installment->id]);
     }
 
-    /**
-     * Mostrar recibo térmico del pago de una cuota.
-     */
+    /* ── Recibo ──────────────────────────────────────────────── */
+
+    /** Recibo de la cuota: ahora es el recibo único de impresión. */
     public function receipt(SaleInstallment $installment)
     {
-        $user = auth()->user();
-        $sale = $installment->sale()
-            ->with(['client', 'product', 'company', 'branch'])
-            ->firstOrFail();
-        $company = $user->getCurrentCompany();
-
-        if (!$user->is_super_admin && $sale->company_id !== $company?->id) {
-            abort(403);
-        }
-
-        $totalInstallments = $sale->installments()->count();
-
-        return view('sales.installments.receipt', compact('installment', 'sale', 'totalInstallments'));
+        return redirect()->route('print.receipt', ['sale-installment', $installment->id, 'print' => 1]);
     }
 
     /* ── Helpers (identical pattern to SaleController) ─────────── */

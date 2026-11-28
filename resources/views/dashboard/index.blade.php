@@ -90,13 +90,15 @@
                         <i class="bi bi-bank2"></i>
                     </div>
                     <div class="flex-fill">
-                        <div class="kpi-label">Capital Neto</div>
+                        <div class="kpi-label">Saldo en cuentas</div>
                         <div class="kpi-value" style="color:{{ $netCapital >= 0 ? '#2e7d32' : '#c62828' }};">
                             {{ $currencySymbol }} {{ number_format(abs($netCapital), 0, ',', '.') }}
                         </div>
-                        <div class="fs-xs" style="color:#888;">{{ $netCapital >= 0 ? 'Capital disponible' : 'Déficit de capital' }}</div>
+                        <div class="fs-xs" style="color:#888;">Capital, bancos y caja chica</div>
                     </div>
-                    <x-icon-btn icon="chevron-right" label="Ver capital" variant="secondary" :href="route('capital.index')" class="flex-shrink-0" />
+                    @if(auth()->user()->hasPermissionInCompany('accounts.view', auth()->user()->getCurrentCompany()))
+                        <x-icon-btn icon="chevron-right" label="Ver cuentas" variant="secondary" :href="route('finance.accounts.index')" class="flex-shrink-0" />
+                    @endif
                 </div>
             </div>
         </div>

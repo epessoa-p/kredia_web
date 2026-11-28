@@ -20,10 +20,12 @@ class Cargo extends Model
         'name',
         'description',
         'active',
+        'is_manager',
     ];
 
     protected $casts = [
         'active' => 'boolean',
+        'is_manager' => 'boolean',
         'deleted_at' => 'datetime',
     ];
 

@@ -78,13 +78,7 @@
 <div class="company-hero {{ $coverUrl ? 'has-cover' : '' }} mb-4" @if($coverUrl) style="background-image: url('{{ $coverUrl }}'); background-size: cover; background-position: center;" @endif>
     <div class="d-flex justify-content-between align-items-start flex-wrap gap-3">
         <div class="d-flex align-items-center gap-3">
-            @if($company->logo)
-                <img src="{{ asset('storage/' . $company->logo) }}" alt="Logo {{ $company->name }}" class="company-logo-large">
-            @else
-                <div class="company-logo-large d-grid place-items-center">
-                    <i class="bi bi-building fs-2"></i>
-                </div>
-            @endif
+            <img src="{{ $company->logo_url }}" alt="Logo {{ $company->name }}" class="company-logo-large">{{-- logo de Kredia si no subió uno --}}
             <div>
                 <h1 class="fs-lg mb-1"><i class="bi bi-building me-1"></i> {{ $company->name }}</h1>
                 <div class="fs-sm opacity-75">Gestion visual y administrativa de la empresa</div>

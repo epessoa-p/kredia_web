@@ -8,11 +8,11 @@
     <li><strong>Personal</strong>: cada empleado con su cargo y su acceso al sistema.</li>
     <li><strong>Cajas</strong>: una por sucursal o por persona, con su personal asignado.</li>
     <li><strong>Categorías crédito</strong> con sus reglas de interés y multa.</li>
-    <li><strong>Plantillas</strong> de documentos (contratos, recibos), si se usan.</li>
+    <li><strong>Plantillas de impresión</strong>: textos de contratos y recibos.</li>
 </ol>
 
 <h3>Empresa</h3>
-<p>En <span class="menu">Empresas</span> (solo el super administrador) se editan nombre, RUC/NIT, email, teléfono, dirección, descripción y <strong>logo</strong>. Opciones importantes:</p>
+<p>En <span class="menu">Mi empresa</span> el administrador edita nombre, RUC/NIT, email, teléfono, dirección, descripción y <strong>logo</strong>. Opciones importantes:</p>
 <ul>
     <li><strong>Símbolo de la moneda</strong>: por ejemplo <em>Bs</em>. Se usa en todas las pantallas, recibos y la app.</li>
     <li><strong>Cobrar el siguiente interés al día siguiente del aniversario</strong>: si un préstamo se crea el 15, el siguiente interés recién se genera el 16; el día 15 el cliente aún debe un solo interés.</li>
@@ -64,10 +64,13 @@
 </ul>
 <p>Ver el capítulo <em>Mora, multa e incumplimiento</em> para entender cómo se aplican.</p>
 
-<h3>Plantillas de documentos</h3>
-<p>En <span class="menu">Plantillas</span> se escriben los textos de contratos, boletas, recibos, amortizaciones y liquidaciones:</p>
+<h3>Plantillas de impresión</h3>
+<p>Hay <strong>un solo diseño</strong> por documento: <em>contrato de préstamo</em>, <em>contrato de compra</em>, <em>contrato de venta a crédito</em> y <em>recibo</em> (este último sirve para todos los pagos, ventas, cuotas, liquidaciones, devoluciones y compras). Cada uno se imprime en <strong>ticket 80 mm, media carta o carta</strong>. El logo, nombre, NIT, dirección y teléfono salen de <span class="menu">Mi empresa</span>.</p>
+<p>En <span class="menu">Plantillas de impresión</span> la empresa configura sus textos:</p>
 <ol class="pasos">
-    <li>Nueva plantilla: nombre, <strong>tipo</strong> (contrato, boleta, recibo, amortización, liquidación u otro), tamaño de papel y descripción.</li>
-    <li>Escribe el contenido. En <strong>Variables disponibles</strong> haz clic en una variable (nombre del cliente, monto, fecha…) para insertarla; al imprimir se reemplaza con los datos reales.</li>
-    <li>Marca <em>Plantilla activa</em> y guarda. Puedes ver la plantilla en PDF para revisarla.</li>
+    <li>Elige la pestaña del documento.</li>
+    <li>Edita el <strong>texto del contrato</strong> (cláusulas). Toca una variable (nombre del cliente, monto, monto en letras, tabla de la prenda, plan de pagos…) para insertarla; al imprimir se reemplaza por el dato real.</li>
+    <li>Ajusta el título, la <strong>ciudad</strong>, la moneda en letras, el plazo en días, el color, los recuadros de aviso, las firmas y el tamaño por defecto.</li>
+    <li>Revisa con <span class="boton">Vista previa</span> y presiona <span class="boton">Guardar</span>. Con <span class="boton">Restaurar texto original</span> vuelves al texto del sistema.</li>
 </ol>
+<div class="nota">Los bloques <code>[si:empeno] … [/si]</code> y <code>[si:cuotas] … [/si]</code> permiten usar un solo contrato para empeños y préstamos en cuotas: cada parte se imprime solo cuando corresponde. Un préstamo puede tener su propio texto desde <em>Contrato › Personalizar, firmar y adjuntar</em>.</div>

@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Kredia">
+  <defs>
+    <linearGradient id="kGold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFE07A"/>
+      <stop offset="0.5" stop-color="#F5B301"/>
+      <stop offset="1" stop-color="#E09A02"/>
+    </linearGradient>
+    <linearGradient id="kEdge" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#C98204"/>
+      <stop offset="0.45" stop-color="#E9A503"/>
+      <stop offset="1" stop-color="#B87503"/>
+    </linearGradient>
+    <linearGradient id="kGreen" gradientUnits="userSpaceOnUse" x1="30" y1="66" x2="100" y2="4">
+      <stop offset="0" stop-color="#0F7A4A"/>
+      <stop offset="1" stop-color="#22C55E"/>
+    </linearGradient>
+  </defs>
+  <!-- Pila de monedas de oro -->
+  <path d="M22 95 V104 A38 12 0 0 0 98 104 V95 Z" fill="url(#kEdge)"/>
+  <path d="M23.5 104 A36.5 11.5 0 0 0 96.5 104" fill="none" stroke="#A86A02" stroke-width="1.5"/>
+  <ellipse cx="60" cy="95" rx="38" ry="12" fill="url(#kGold)"/>
+  <path d="M22 80 V89 A38 12 0 0 0 98 89 V80 Z" fill="url(#kEdge)"/>
+  <path d="M23.5 89 A36.5 11.5 0 0 0 96.5 89" fill="none" stroke="#A86A02" stroke-width="1.5"/>
+  <ellipse cx="60" cy="80" rx="38" ry="12" fill="url(#kGold)"/>
+  <path d="M22 65 V74 A38 12 0 0 0 98 74 V65 Z" fill="url(#kEdge)"/>
+  <path d="M23.5 74 A36.5 11.5 0 0 0 96.5 74" fill="none" stroke="#A86A02" stroke-width="1.5"/>
+  <ellipse cx="60" cy="65" rx="38" ry="12" fill="url(#kGold)"/>
+  <ellipse cx="60" cy="65" rx="29" ry="8.2" fill="none" stroke="#FFF3C4" stroke-opacity="0.85" stroke-width="2.2"/>
+  <!-- Retoño verde que brota de la pila: el dinero que crece -->
+  <g stroke="#FFFFFF" stroke-width="4.5" stroke-linejoin="round" paint-order="stroke">
+    <path d="M60 66 C60 54 61 42 64 30" fill="none" stroke="url(#kGreen)" stroke-width="6.5" stroke-linecap="round"/>
+    <path d="M63 34 C66 16 81 5 102 5 C101 24 87 37 63 34 Z" fill="url(#kGreen)"/>
+    <path d="M60.5 46 C56 32 42 24 22 26 C26 43 41 50 60.5 46 Z" fill="url(#kGreen)"/>
+  </g>
+  <path d="M67 30 C76 23 85 16 94 11" fill="none" stroke="#DCFCE7" stroke-opacity="0.85" stroke-width="2" stroke-linecap="round"/>
+  <path d="M56 42 C47 37 39 33 31 32" fill="none" stroke="#DCFCE7" stroke-opacity="0.85" stroke-width="2" stroke-linecap="round"/>
+</svg>

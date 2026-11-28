@@ -10,8 +10,6 @@ use App\Models\LoanCollateral;
 use App\Models\LoanPayment;
 use App\Models\Personal;
 use App\Services\Reports\ReportService;
-use App\Support\Currency;
-use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -169,28 +167,13 @@ class PaymentController extends Controller
         abort_unless($payment->loan, 404, 'El préstamo de este pago ya no existe.');
         $this->authorizeLoan($request, $payment->loan);
 
-        $ticket = $request->get('size', 'ticket') !== 'carta';
+        // Recibo único (mismo diseño que la web). size: ticket | half (media carta) | carta/letter.
+        $size = ['ticket' => 'ticket', 'half' => 'half', 'media' => 'half', 'carta' => 'letter', 'letter' => 'letter'][$request->get('size', 'ticket')] ?? 'ticket';
         $loan = $payment->loan;
+        $doc = \App\Support\Printing\DocumentRenderer::receipt('loan-payment', $payment->id, $loan->company, $size);
 
-        $html = view('payments.receipt-pdf', [
-            'payment' => $payment,
-            'loan' => $loan,
-            'company' => $loan->company,
-            'ticket' => $ticket,
-            'loanCode' => $this->loanCode($loan),
-            'typeLabel' => LoanPayment::typeLabel($payment->payment_type),
-            'methodLabel' => LoanPayment::methodLabel($payment->payment_method),
-            'cashier' => $this->personName($payment->registeredBy),
-            'pending' => ReportService::loanPending($loan),
-            'money' => fn ($amount) => Currency::format($amount, $loan->company),
-        ])->render();
-
-        // Ticket: 80 mm de ancho (226 pt) y alto que alcanza para todo el contenido.
-        $pdf = Pdf::loadHTML($html)
-            ->setPaper($ticket ? [0, 0, 226, 380] : 'letter')
-            ->setOption('isFontSubsettingEnabled', true);
-
-        return $pdf->download('recibo-' . $this->loanCode($loan) . '-' . $payment->id . '.pdf');
+        return \App\Http\Controllers\Printing\PrintController::pdf('printing.receipt', $doc,
+            'recibo-' . $this->loanCode($loan) . '-' . $payment->id);
     }
 
     /** Datos del pago listos para mostrar en la app. */

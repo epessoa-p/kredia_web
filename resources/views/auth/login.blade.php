@@ -1,12 +1,12 @@
 @extends('layouts.auth')
 
-@section('title', 'Login - Sistema de Préstamos')
+@section('title', 'Iniciar sesión · Kredia')
 
 @push('styles')
 <style>
     .auth-logo-img {
-        max-width: 280px;
-        max-height: 200px;
+        max-width: 130px;
+        max-height: 130px;
         width: 100%;
         object-fit: contain;
         margin: 0 auto;
@@ -19,7 +19,7 @@
 <div class="auth-container">
     <div class="auth-card">
         <div class="auth-header">
-            <img src="{{ asset('images/login-logo.jpeg') }}" alt="Logo" class="auth-logo-img">
+            <img src="{{ asset('brand/kredia-mark.svg') }}" alt="Kredia" class="auth-logo-img">
         </div>
 
         @if($errors->any())

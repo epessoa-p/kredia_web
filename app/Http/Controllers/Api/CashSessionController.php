@@ -49,8 +49,10 @@ class CashSessionController extends Controller
 
         return response()->json([
             'can_register_expense' => $canExpense,
-            'expense_categories' => collect(CashSessionService::EXPENSE_CATEGORIES)
-                ->map(fn ($label, $key) => ['key' => $key, 'label' => $label])
+            // Tipos de gasto de la empresa (Luz, Agua, Alquiler…) + "Pago a personal". Misma forma {key, label}
+            // que antes, así la app instalada los muestra sin cambios.
+            'expense_categories' => $this->cash->expenseOptions($company?->id)
+                ->map(fn ($o) => ['key' => $o['key'], 'label' => $o['label']])
                 ->values(),
             'expense_personals' => $canExpense
                 ? $this->cash->expensePersonals((int) $session->cashRegister->company_id)

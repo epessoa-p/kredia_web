@@ -55,6 +55,14 @@ Route::prefix('v1')->group(function () {
         Route::get('/payments/options', [PaymentController::class, 'options'])->middleware('api-permission:payments.view');
         Route::get('/payments/{payment}', [PaymentController::class, 'show'])->whereNumber('payment')->middleware('api-permission:payments.view');
         Route::get('/payments/{payment}/receipt', [PaymentController::class, 'receipt'])->whereNumber('payment')->middleware('api-permission:payments.view');
+
+        // Impresiones únicas en PDF (mismo diseño que la web). ?size=ticket|half|letter
+        Route::prefix('print')->controller(\App\Http\Controllers\Printing\PrintController::class)->group(function () {
+            Route::get('/loans/{loan}/contract', 'loanContract')->whereNumber('loan');
+            Route::get('/purchases/{purchase}/contract', 'purchaseContract')->whereNumber('purchase');
+            Route::get('/sales/{sale}/contract', 'saleContract')->whereNumber('sale');
+            Route::get('/receipt/{type}/{id}', 'receipt')->whereNumber('id');
+        });
         // Obsoleto: lógica antigua (no marca periodos de interés). Lo usan las versiones viejas de la app.
         Route::post('/loans/{loan}/payments', [PaymentController::class, 'store'])->middleware('api-permission:payments.create');
 
@@ -75,6 +83,30 @@ Route::prefix('v1')->group(function () {
         Route::post('/loans/{loan}/refinance', [InstallmentController::class, 'refinance'])->middleware('api-permission:loans.refinance');
         Route::post('/loan-payments/{payment}/void', [InstallmentController::class, 'void'])->middleware('api-permission:payments.void');
         Route::get('/collections/today', [InstallmentController::class, 'today'])->middleware('api-permission:collections.view');
+
+        // Finanzas: cuentas, gastos, categorías y proveedores (misma lógica que la web).
+        // Cuentas y proveedores requieren el módulo "finance": sus permisos ya vienen filtrados por plan.
+        Route::prefix('finance')->controller(\App\Http\Controllers\Api\FinanceController::class)->group(function () {
+            Route::get('/options', 'options')->middleware('api-permission:expenses.create');
+            Route::get('/accounts', 'accounts')->middleware('api-permission:accounts.view');
+            Route::post('/accounts', 'storeAccount')->middleware('api-permission:accounts.create');
+            Route::put('/accounts/{account}', 'updateAccount')->whereNumber('account')->middleware('api-permission:accounts.edit');
+            Route::get('/accounts/{account}/movements', 'movements')->whereNumber('account')->middleware('api-permission:accounts.view');
+            Route::post('/accounts/{account}/movements', 'storeMovement')->whereNumber('account')->middleware('api-permission:account-movements.create');
+            Route::post('/accounts/{account}/transfer', 'transfer')->whereNumber('account')->middleware('api-permission:account-movements.create');
+            Route::patch('/movements/{movement}/cancel', 'cancelMovement')->whereNumber('movement')->middleware('api-permission:account-movements.delete');
+            Route::get('/expenses', 'expenses')->middleware('api-permission:expenses.view');
+            Route::post('/expenses', 'storeExpense')->middleware('api-permission:expenses.create');
+            Route::get('/expenses/{expense}', 'showExpense')->whereNumber('expense')->middleware('api-permission:expenses.view');
+            Route::patch('/expenses/{expense}/cancel', 'cancelExpense')->whereNumber('expense')->middleware('api-permission:expenses.delete');
+            Route::get('/basics', 'basics')->middleware('api-permission:expenses.view');
+            Route::get('/expense-categories', 'categories')->middleware('api-permission:expense-categories.view');
+            Route::post('/expense-categories', 'storeCategory')->middleware('api-permission:expense-categories.create');
+            Route::put('/expense-categories/{category}', 'updateCategory')->whereNumber('category')->middleware('api-permission:expense-categories.edit');
+            Route::get('/suppliers', 'suppliers')->middleware('api-permission:suppliers.view');
+            Route::post('/suppliers', 'storeSupplier')->middleware('api-permission:suppliers.create');
+            Route::put('/suppliers/{supplier}', 'updateSupplier')->whereNumber('supplier')->middleware('api-permission:suppliers.edit');
+        });
 
         Route::get('/clients', [ClientController::class, 'index'])->middleware('api-permission:clients.view');
         Route::post('/clients', [ClientController::class, 'store'])->middleware('api-permission:clients.create');

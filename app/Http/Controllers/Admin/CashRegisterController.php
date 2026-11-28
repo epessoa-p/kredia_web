@@ -410,7 +410,8 @@ class CashRegisterController extends Controller
         $companyId = $session->cashRegister?->company_id;
 
         $validated = $request->validate([
-            'category'    => 'required|in:' . implode(',', array_keys(CashSessionService::EXPENSE_CATEGORIES)),
+            // Tipos de gasto de la empresa ("type:ID") o las categorías genéricas.
+            'category'    => ['required', 'string', Rule::in(app(CashSessionService::class)->expenseOptions($companyId)->pluck('key')->all())],
             'personal_id' => [
                 'required_if:category,staff_payment',
                 'nullable',

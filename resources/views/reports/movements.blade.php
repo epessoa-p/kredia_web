@@ -15,32 +15,6 @@
         box-shadow: 0 10px 22px rgba(16, 24, 40, 0.06);
     }
 
-    .mv-tab-bar {
-        background: #f4f7fb;
-        border: 1px solid #dde6f2;
-        border-radius: 12px;
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        padding: 4px;
-        gap: 4px;
-    }
-
-    .mv-tab {
-        text-align: center;
-        border-radius: 9px;
-        text-decoration: none;
-        color: #475467;
-        font-weight: 600;
-        padding: 8px 10px;
-        font-size: var(--fs-base);
-    }
-
-    .mv-tab.active {
-        background: #1f3449;
-        color: #fff;
-        box-shadow: 0 4px 10px rgba(31, 52, 73, 0.2);
-    }
-
     .mv-kpi {
         border: 1px solid #e6edf5;
         border-radius: 12px;
@@ -506,14 +480,10 @@
         </x-page-header>
         <p class="text-muted mb-3">Controla ingresos y cierres de caja desde un solo lugar. Monitorea tu utilidad operativa al instante.</p>
 
-        <div class="mv-tab-bar mb-3">
-            <a href="{{ route('reports.movements', array_merge(request()->query(), ['tab' => 'transactions'])) }}" class="mv-tab {{ $tab === 'transactions' ? 'active' : '' }}">
-                <i class="bi bi-list-ul me-1"></i> Transacciones
-            </a>
-            <a href="{{ route('reports.movements', array_merge(request()->query(), ['tab' => 'closures'])) }}" class="mv-tab {{ $tab === 'closures' ? 'active' : '' }}">
-                <i class="bi bi-safe2 me-1"></i> Cierres de caja
-            </a>
-        </div>
+        <x-tabs id="mvTabs" :active="$tab" :tabs="[
+            'transactions' => ['label' => 'Transacciones', 'icon' => 'list-ul', 'href' => route('reports.movements', array_merge(request()->query(), ['tab' => 'transactions']))],
+            'closures' => ['label' => 'Cierres de caja', 'icon' => 'safe2', 'href' => route('reports.movements', array_merge(request()->query(), ['tab' => 'closures']))],
+        ]" />
 
         @if($branches->count() > 1)
         <div class="d-flex align-items-center gap-2 flex-wrap mb-3">

@@ -3,7 +3,6 @@
 @section('title', 'Préstamo PR-' . str_pad((string) $loan->numero, 5, '0', STR_PAD_LEFT))
 
 @push('styles')
-<link href="https://cdn.jsdelivr.net/npm/summernote@0.8.20/dist/summernote-lite.min.css" rel="stylesheet">
 <style>
     .cs-client-link { border-radius: 10px; padding: 4px; margin: -4px; transition: background-color .15s ease; }
     a:hover .cs-client-link { background-color: rgba(13, 110, 253, .06); }
@@ -16,37 +15,6 @@
     .loan-stat .stat-value { font-size: var(--fs-lg); font-weight: 700; }
 
     /* ── Improved tab styling ─────────────────── */
-    #loanActionTabs {
-        background: var(--mod-color);
-        border-bottom: none;
-        gap: .25rem;
-        padding: .3rem .35rem 0;
-        border-radius: .6rem .6rem 0 0;
-    }
-    #loanActionTabs .nav-link {
-        border: none;
-        border-bottom: 3px solid transparent;
-        color: rgba(255, 255, 255, .86);
-        font-weight: 600;
-        font-size: var(--fs-base);
-        padding: .65rem 1.1rem;
-        border-radius: .45rem .45rem 0 0;
-        transition: all .2s ease;
-    }
-    #loanActionTabs .nav-link:hover {
-        color: #fff;
-        background: rgba(255, 255, 255, .16);
-        border-bottom-color: transparent;
-    }
-    #loanActionTabs .nav-link.active {
-        color: var(--mod-color);
-        background: #fff;
-        border-bottom-color: transparent;
-        box-shadow: 0 -1px 0 rgba(255, 255, 255, .7);
-    }
-    #loanActionTabs .nav-link i { opacity: .9; }
-    #loanActionTabs .nav-link.active i { opacity: 1; }
-
     /* Gallery thumbnails */
     .loan-gallery-thumb {
         width: 80px; height: 80px; object-fit: cover;
@@ -153,230 +121,6 @@
     $currentCapital = $loan->getCurrentCapital();
     $unpaidInterest = $loan->getUnpaidInterestTotal();
     $liquidationAmount = $loan->getLiquidationAmount();
-    $defaultInterestTemplateId = optional(($interestPrintTemplates ?? collect())->firstWhere('paper_size', 'pequeno'))->id
-        ?? optional(($interestPrintTemplates ?? collect())->first())->id;
-    $loanActionTemplates = ($loanActionPrintTemplates ?? collect())->isNotEmpty()
-        ? ($loanActionPrintTemplates ?? collect())
-        : (($interestPrintTemplates ?? collect())->isNotEmpty() ? ($interestPrintTemplates ?? collect()) : ($liquidationPrintTemplates ?? collect()));
-
-    $amortizePrintTemplates = $loanActionTemplates->filter(function ($tpl) {
-        $name = mb_strtolower((string) ($tpl->name ?? ''));
-        $desc = mb_strtolower((string) ($tpl->description ?? ''));
-        $type = mb_strtolower((string) ($tpl->type ?? ''));
-        return str_contains($name, 'amortiz') || str_contains($desc, 'amortiz') || $type === 'amortizacion';
-    });
-    if ($amortizePrintTemplates->isEmpty()) {
-        $amortizePrintTemplates = $loanActionTemplates;
-    }
-
-    $liquidatePrintTemplates = $loanActionTemplates->filter(function ($tpl) {
-        $name = mb_strtolower((string) ($tpl->name ?? ''));
-        $desc = mb_strtolower((string) ($tpl->description ?? ''));
-        $type = mb_strtolower((string) ($tpl->type ?? ''));
-        return str_contains($name, 'liquid') || str_contains($desc, 'liquid') || $type === 'liquidacion';
-    });
-    if ($liquidatePrintTemplates->isEmpty()) {
-        $liquidatePrintTemplates = $loanActionTemplates;
-    }
-
-    $penaltyPrintTemplates = $loanActionTemplates->filter(function ($tpl) {
-        $name = mb_strtolower((string) ($tpl->name ?? ''));
-        $desc = mb_strtolower((string) ($tpl->description ?? ''));
-        return str_contains($name, 'multa') || str_contains($desc, 'multa') || str_contains($name, 'penal') || str_contains($desc, 'penal');
-    });
-    if ($penaltyPrintTemplates->isEmpty()) {
-        $penaltyPrintTemplates = $loanActionTemplates;
-    }
-
-    $defaultAmortizeTemplateId = optional($amortizePrintTemplates->firstWhere('paper_size', 'pequeno'))->id
-        ?? optional($amortizePrintTemplates->first())->id;
-    // ── Documento Privado de Compra (generado en PHP) ──────────
-    $dpProduct  = $loan->product;
-    $dpCategory = $loan->creditCategory;
-    $dpClient   = $loan->client;
-    $dpCompany  = $loan->company;
-    $dpBranch   = $loan->branch;
-    $dpDocNum   = str_pad((string) $loan->numero, 6, '0', STR_PAD_LEFT);
-
-    $dpCategoryId = (int) ($dpCategory?->id ?? 0);
-    // Cualquier categoría que no sea 1 (Vehículo), 2 (Joyas) ni 3 (Garrafas)
-    // se comporta como 4 (Artículos): mismos campos en el contrato.
-    $dpNonSpecific = !in_array($dpCategoryId, [
-        \App\Models\CreditCategory::CATEGORIA_VEHICULO,
-        \App\Models\CreditCategory::CATEGORIA_JOYAS,
-        \App\Models\CreditCategory::CATEGORIA_GARRAFAS,
-    ], true);
-
-    if ($dpNonSpecific) {
-        $dpModelo = (string) ($dpProduct?->item_model ?? '');
-    } else {
-        $dpModelo = (string) ($dpProduct?->model_year ?? '');
-        if (!$dpModelo) $dpModelo = (string) ($dpProduct?->item_model ?? '');
-    }
-
-    $dpSerial = (string) ($dpProduct?->serial_number ?? '');
-
-    // Muestra el valor o '-' si está vacío
-    $dpDash = fn ($v) => ($v !== null && trim((string) $v) !== '') ? (string) $v : '-';
-
-    // Campos relevantes según la categoría (siempre se muestran; vacío => '-')
-    $dpFields = [];
-    if ($dpCategoryId === \App\Models\CreditCategory::CATEGORIA_VEHICULO) {
-        $dpFields['NOMBRE']   = $dpDash($dpProduct?->name);
-        $dpFields['MARCA']    = $dpDash($dpProduct?->brand);
-        $dpFields['MODELO']   = $dpDash($dpModelo);
-        $dpFields['PLACA']    = $dpDash($dpProduct?->plate);
-        $dpFields['CHASIS']   = $dpDash($dpProduct?->chassis);
-        $dpFields['DETALLES'] = $dpDash($dpProduct?->description);
-    } elseif ($dpCategoryId === \App\Models\CreditCategory::CATEGORIA_JOYAS) {
-        $dpFields['NOMBRE']   = $dpDash($dpProduct?->name);
-        $dpFields['TIPO']     = $dpDash($dpProduct?->item_type);
-        $dpFields['KILATAJE'] = $dpDash($dpProduct?->karat);
-        $dpFields['MATERIAL'] = $dpDash($dpProduct?->material_type);
-        $dpFields['DETALLES'] = $dpDash($dpProduct?->description);
-    } elseif ($dpCategoryId === \App\Models\CreditCategory::CATEGORIA_GARRAFAS) {
-        $dpFields['NOMBRE']   = $dpDash($dpProduct?->name);
-        $dpFields['DETALLES'] = $dpDash($dpProduct?->description);
-    } else {
-        // Artículos (4) y cualquier categoría nueva: mismos campos.
-        $dpFields['NOMBRE']   = $dpDash($dpProduct?->name);
-        $dpFields['MARCA']    = $dpDash($dpProduct?->brand);
-        $dpFields['MODELO']   = $dpDash($dpModelo);
-        $dpFields['SERIAL']   = $dpDash($dpSerial);
-        $dpFields['DETALLES'] = $dpDash($dpProduct?->description);
-    }
-
-    $dpPairs = [];
-    foreach ($dpFields as $lbl => $val) { $dpPairs[] = [$lbl, $val]; }
-    while (count($dpPairs) % 3 !== 0)   { $dpPairs[] = ['', '']; }
-    $dpProductTableHtml  = '<table style="width:100%;border-collapse:collapse;margin-bottom:4px;">';
-    $dpProductTableHtml .= '<tr><th colspan="3" style="border:1px solid #006600;background:#e8f5e9;color:#006600;text-align:center;padding:4px 6px;font-size:8.5pt;">DESCRIPCIÓN DEL ARTÍCULO</th></tr>';
-    foreach (array_chunk($dpPairs, 3) as $dpRow) {
-        $dpProductTableHtml .= '<tr>';
-        foreach ($dpRow as $dpCell) {
-            $dpProductTableHtml .= '<th style="border:1px solid #006600;background:#f0f7f0;color:#006600;width:33.33%;padding:3px 6px;font-size:8pt;">' . e($dpCell[0]) . '</th>';
-        }
-        $dpProductTableHtml .= '</tr><tr>';
-        foreach ($dpRow as $dpCell) {
-            $fs = mb_strlen((string) $dpCell[1]) > 40 ? '8pt' : '10.5pt';
-            $dpProductTableHtml .= '<td style="border:1px solid #006600;font-size:' . $fs . ';font-weight:bold;padding:5px 7px;">' . e((string) $dpCell[1]) . '</td>';
-        }
-        $dpProductTableHtml .= '</tr>';
-    }
-    $dpProductTableHtml .= '</table>';
-    $dpUl = fn(string $val, string $w = '120px') =>
-        '<span style="border-bottom:1px solid #000;display:inline-block;min-width:' . $w . ';padding:0 3px;">' . e($val) . '</span>';
-
-    $dpAmt    = number_format((float) ($loan->amount ?? 0), 0, ',', '.');
-    $dpRecojoRaw = (float) ($currentCapital + $unpaidInterest);
-    $dpRecojo = number_format($dpRecojoRaw, 0, ',', '.');
-    $dpNumToWords = function(int $n) use (&$dpNumToWords): string {
-        if ($n === 0) return 'CERO';
-        if ($n < 0)  return 'MENOS ' . $dpNumToWords(-$n);
-        $res = '';
-        if ($n >= 1000000) {
-            $m = (int)($n / 1000000);
-            $res .= ($m === 1 ? 'UN MILLÓN' : ($dpNumToWords($m) . ' MILLONES'));
-            $n %= 1000000; if ($n > 0) $res .= ' ';
-        }
-        if ($n >= 1000) {
-            $t = (int)($n / 1000);
-            $res .= ($t === 1 ? 'MIL' : ($dpNumToWords($t) . ' MIL'));
-            $n %= 1000; if ($n > 0) $res .= ' ';
-        }
-        if ($n >= 100) {
-            $hs = ['','CIENTO','DOSCIENTOS','TRESCIENTOS','CUATROCIENTOS','QUINIENTOS',
-                   'SEISCIENTOS','SETECIENTOS','OCHOCIENTOS','NOVECIENTOS'];
-            if ($n === 100) { $res .= 'CIEN'; $n = 0; }
-            else { $res .= $hs[(int)($n / 100)]; $n %= 100; if ($n > 0) $res .= ' '; }
-        }
-        if ($n >= 21 && $n <= 29) {
-            $vt = ['','VEINTIUNO','VEINTIDÓS','VEINTITRÉS','VEINTICUATRO','VEINTICINCO',
-                   'VEINTISÉIS','VEINTISIETE','VEINTIOCHO','VEINTINUEVE'];
-            $res .= $vt[$n - 20];
-        } elseif ($n >= 30) {
-            $ts = ['','','','TREINTA','CUARENTA','CINCUENTA','SESENTA','SETENTA','OCHENTA','NOVENTA'];
-            $os = ['','UNO','DOS','TRES','CUATRO','CINCO','SEIS','SIETE','OCHO','NUEVE'];
-            $res .= $ts[(int)($n / 10)];
-            $o = $n % 10; if ($o > 0) $res .= ' Y ' . $os[$o];
-        } elseif ($n > 0) {
-            $sm = ['','UNO','DOS','TRES','CUATRO','CINCO','SEIS','SIETE','OCHO','NUEVE',
-                   'DIEZ','ONCE','DOCE','TRECE','CATORCE','QUINCE','DIECISÉIS','DIECISIETE',
-                   'DIECIOCHO','DIECINUEVE','VEINTE'];
-            $res .= $sm[$n];
-        }
-        return $res;
-    };
-    $dpRecojoText = $dpNumToWords((int) round($dpRecojoRaw)) . ' 00/100 BOLIVIANOS';
-    $dpStartP = $loan->start_date ? explode('/', $loan->start_date->format('d/m/Y')) : [];
-    $dpDay = $dpStartP[0] ?? '___'; $dpMon = $dpStartP[1] ?? '___';
-    $dpYr2 = isset($dpStartP[2]) ? substr($dpStartP[2], -2) : '__';
-
-    $documentoPrivadoHtml =
-'<table style="width:100%;border-collapse:collapse;margin-bottom:4px;"><tr>
-  <td style="width:46%;border:1px solid #006600;padding:6px 8px;vertical-align:top;">
-    <div style="color:#006600;font-weight:bold;font-size:11pt;">' . e($dpCompany?->name ?? '') . '</div>
-    <div style="color:#006600;font-size:8pt;">'  . e($dpCompany?->address ?? '') . '</div>
-    <div style="color:#006600;font-size:8pt;">Cel: ' . e($dpBranch?->phone ?? $dpCompany?->phone ?? '') . '</div>
-  </td>
-  <td style="border:1px solid #006600;padding:6px 8px;text-align:center;vertical-align:middle;">
-    <div style="color:#006600;font-weight:bold;font-size:13pt;line-height:1.2;">DOCUMENTO<br>PRIVADO DE COMPRA</div>
-    <div style="text-align:right;margin-top:6px;">
-      <span style="color:#006600;font-weight:bold;font-size:8.5pt;">N°&nbsp;</span>
-      <span style="color:#cc0000;font-weight:bold;font-size:11pt;border-bottom:1.5px solid #cc0000;">&nbsp;' . $dpDocNum . '&nbsp;</span>
-    </div>
-  </td>
-</tr></table>
-<div style="border:1px solid #006600;padding:4px 7px;margin-bottom:4px;font-size:8.5pt;">
-  Conste por el presente Documento Privado, que al solo reconocimiento de firma y Rubricas podra ser elevado a instrumento Público suscrito al tenor de las siguientes:
-</div>
-<div style="border:1px solid #006600;padding:5px 7px;margin-bottom:4px;font-size:8.5pt;">
-  <strong style="color:#006600;">PRIMERA.-</strong>
-  Yo ' . $dpUl($dpClient?->name ?? '', '220px') . ' con C.I. ' . $dpUl($dpClient?->id_number ?? '', '110px') . '<br>
-  Domicilio: ' . $dpUl($dpClient?->address ?? '', '200px') . '&nbsp;&nbsp;&nbsp;Telf.: ' . $dpUl($dpClient?->phone ?? '', '110px') . '<br>
-  En la fecha, declaro ser único y exclusivo propietario de las joyas y/o artículos que describo a continuación
-</div>
-' . $dpProductTableHtml . '
-<div style="border:1px solid #006600;padding:5px 7px;margin-bottom:4px;font-size:8.5pt;">
-  <strong style="color:#006600;">SEGUNDA.-</strong> <strong>Transferencia de derechos.-</strong>
-  Al presente por así convenir a mis intereses, al mandato del <strong>Art. 105 del Código Civil</strong>, de mi libre y espontaneo voluntad, sin que medie violencia error ni dolo de ninguna naturaleza, que pueda invalidar mi consentimiento, transfiero bajo la modalidad de compra con Pacto de Rescate y enajenación perpetua de los bienes especificados en la clausula anterior por el precio libremente convenido y pactado de:
-  <div style="text-align:center;font-size:15pt;font-weight:bold;margin:8px 0 2px;border-bottom:1.5px solid #000;padding-bottom:4px;">' . $dpRecojo . ' Bs.</div>
-  <div style="text-align:center;font-size:9pt;font-weight:bold;margin:0 0 4px;">(' . $dpRecojoText . ')</div>
-</div>
-<div style="border:1px solid #006600;padding:5px 7px;margin-bottom:4px;font-size:8.5pt;">
-  <strong style="color:#006600;">TERCERA.-</strong> Por común acuerdo de partes, se conviene que el presente contrato de venta se sujeta a la modalidad de venta con pacto de rescate, con sujeción a lo determinado en el <strong>Art. 641 del código civil</strong> por lo que <strong>el vendedor puede recuperar el derecho propietario de los bienes en el Término máximo de los 30 Días, plazo a partir de la fecha de suscripción del presente contrato</strong>, Vencido el mismo, el comprador no tendrá ninguna obligación de devolución ya que por el solo vencimiento del término se formaliza y convalida la venta sin ningún reclamo posterior:
-</div>
-<div style="border:1px solid #006600;padding:5px 7px;margin-bottom:4px;font-size:8.5pt;">
-  <strong style="color:#006600;">CUARTA.-</strong> nosotros <strong>' . e($dpCompany?->name ?? '') . '</strong> en calidad de comprador y el(la) Señor(a): ' . $dpUl($dpClient?->name ?? '', '200px') . '<br><br>
-  En calidad de comprador(a). damos nuestra conformidad con toda y cada una de las cláusulas que anteceden por el resultado de lo pactado y por convenir a nuestros intereses.
-</div>
-<table style="width:100%;border-collapse:collapse;margin-bottom:8px;"><tr>
-  <td style="width:50%;border:1px solid #006600;padding:5px;text-align:center;font-size:8pt;"><strong>NOTA - RECUERDE</strong><br>SE LE RUEGA TOMAR EN CUENTA<br><strong>LA FECHA DE VENCIMIENTO</strong><br>No se aceptan reclamos posteriores</td>
-  <td style="width:50%;border:1px solid #006600;padding:5px;text-align:center;font-size:8pt;font-weight:bold;">SEÑOR: CLIENTE<br>EL RECOJO ES PERSONAL<br>CON CARNET IDENTIDAD</td>
-</tr></table>
-<div style="font-size:9pt;margin-bottom:18px;">
-  Santa Cruz, <span style="border-bottom:1px solid #000;display:inline-block;min-width:22px;text-align:center;">' . $dpDay . '</span> de
-  <span style="border-bottom:1px solid #000;display:inline-block;min-width:55px;text-align:center;">' . $dpMon . '</span> del 20
-  <span style="border-bottom:1px solid #000;display:inline-block;min-width:22px;text-align:center;">' . $dpYr2 . '</span>
-</div>
-<table style="width:100%;border-collapse:collapse;"><tr>
-  <td style="border:none;width:50%;text-align:center;padding-top:28px;vertical-align:bottom;">
-    <div style="border-top:1px solid #000;display:inline-block;width:180px;margin-bottom:3px;"></div><br>
-    <strong>PROPIETARIO / PRESTATARIO</strong><br>
-    <div style="margin-top:5px;font-size:8.5pt;">C.I. ' . $dpUl($dpClient?->id_number ?? '', '120px') . '</div>
-  </td>
-  <td style="border:none;width:50%;text-align:center;padding-top:28px;vertical-align:bottom;">
-    <div style="border-top:1px solid #000;display:inline-block;width:180px;margin-bottom:3px;"></div><br>
-    <strong>PRESTAMOS &ldquo;' . e($dpCompany?->name ?? '') . '&rdquo;</strong><br>
-    <div style="margin-top:5px;font-size:8.5pt;">C.I. <span style="border-bottom:1px solid #000;display:inline-block;min-width:120px;padding:0 3px;"></span></div>
-  </td>
-</tr></table>';
-
-    $defaultContractContent = $loan->contract?->content ?: $documentoPrivadoHtml;
-    $defaultLiquidationTemplateId = optional($liquidatePrintTemplates->firstWhere('paper_size', 'pequeno'))->id
-        ?? optional($liquidatePrintTemplates->first())->id;
-    $defaultPenaltyTemplateId = optional($penaltyPrintTemplates->firstWhere('paper_size', 'pequeno'))->id
-        ?? optional($penaltyPrintTemplates->first())->id;
     $statusColors = \App\Models\Loan::STATUS_COLORS;
     $statusLabels = \App\Models\Loan::STATUS_LABELS;
     $penaltyLabels = [
@@ -415,10 +159,19 @@
 <x-page-header title="Préstamo PR-{{ str_pad((string) $loan->numero, 5, '0', STR_PAD_LEFT) }}" icon="cash-coin" :subtitle="$loan->client?->name">
     <x-slot:meta>
         <x-status-badge :status="$loan->status" />
-        @if($loan->penalty_status !== 'normal')
+        @if($loan->penalty_status !== 'normal' && ($penaltyLabels[$loan->penalty_status] ?? '') !== ($statusLabels[$loan->status] ?? ''))
             <x-status-badge tone="danger">{{ $penaltyLabels[$loan->penalty_status] ?? $loan->penalty_status }}</x-status-badge>
         @endif
     </x-slot:meta>
+        @php
+            // Recordatorio por WhatsApp con el monto vencido / por vencer (abre el chat, sin configuración).
+            $waCompany = $loan->company;
+            $waMessage = $waCompany && !$loan->trashed() ? app(\App\Services\Notifications\PaymentReminderService::class)->manualMessage($loan, $waCompany) : null;
+            $waUrl = $waMessage ? app(\App\Services\Notifications\WhatsAppService::class)->chatLink($loan->client?->phone, $waMessage) : null;
+        @endphp
+        @if($waUrl)
+            <x-btn variant="success" icon="whatsapp" :href="$waUrl" target="_blank" rel="noopener">Recordar</x-btn>
+        @endif
         @php
             $canEditPermission = auth()->user()->hasPermissionInCompany('loans.edit', auth()->user()->getCurrentCompany());
             // Motivo por el que no se puede editar (para explicarlo en vez de ocultar el botón).
@@ -443,6 +196,12 @@
         @endif
         <x-btn variant="secondary" icon="arrow-left" :href="$backUrl">{{ $backLabel }}</x-btn>
 </x-page-header>
+
+@include('printing._after-action', [
+    'url' => session('print_payment_id') ? route('print.receipt', ['loan-payment', session('print_payment_id')]) : null,
+    'default' => $printSizes['receipt'],
+    'label' => 'Recibo del pago registrado.',
+])
 
 {{-- Banner de solo lectura (préstamo eliminado) --}}
 @if($isReadOnly)
@@ -584,7 +343,7 @@
                     <div class="col-6"><span class="text-muted">Tasa de interés:</span></div>
                     <div class="col-6 fw-semibold">{{ $loan->interest_rate }}%</div>
                     <div class="col-6"><span class="text-muted">Periodicidad:</span></div>
-                    <div class="col-6 fw-semibold">{{ ucfirst($loan->interest_period ?? 'Mensual') }}</div>
+                    <div class="col-6 fw-semibold">{{ ['monthly' => 'Mensual', 'quarterly' => 'Trimestral', 'semiannual' => 'Semestral', 'annual' => 'Anual'][$loan->interest_period] ?? 'Mensual' }}</div>
                     <div class="col-6"><span class="text-muted">Plazo límite:</span></div>
                     <div class="col-6 fw-semibold">{{ $loan->term_months }} meses</div>
                     <div class="col-6"><span class="text-muted">Interés por periodo:</span></div>
@@ -667,6 +426,7 @@
                         <th>Interés</th>
                         <th>Registrado por</th>
                         <th>Referencia</th>
+                        <th class="text-end">Recibo</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -698,6 +458,7 @@
                                 @endif
                             </td>
                             <td class="text-muted">{{ $payment->reference ?? '-' }}</td>
+                            <td class="text-end"><x-print-menu :url="route('print.receipt', ['loan-payment', $payment->id])" :default="$printSizes['receipt']" icon-only label="Imprimir recibo" /></td>
                         </tr>
                     @endforeach
                 </tbody>
@@ -720,7 +481,7 @@
                 <span class="badge bg-primary-subtle text-primary border border-primary-subtle">Solo lectura</span>
             </div>
         @endif
-        <ul class="nav nav-tabs" id="loanActionTabs" role="tablist">
+        <ul class="nav k-tabs" id="loanActionTabs" role="tablist">
             <li class="nav-item" role="presentation">
                 <button class="nav-link active" id="tab-contract" data-bs-toggle="tab" data-bs-target="#pane-contract" type="button" role="tab">
                     <i class="bi bi-file-earmark-text me-1"></i> Contrato
@@ -763,50 +524,30 @@
 
             {{-- ═══ Tab: Contrato ═══ --}}
             <div class="tab-pane fade show active" id="pane-contract" role="tabpanel">
+                @php $contract = $loan->contract; @endphp
                 <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
                     <h6 class="fw-bold mb-0"><i class="bi bi-file-earmark-text text-mod me-1"></i> Contrato del préstamo</h6>
                     <div class="d-flex gap-2 flex-wrap">
-                        <x-btn variant="success" icon="file-earmark-text-fill" id="btn-doc-privado-prestamo">Documento Privado</x-btn>
-                        <x-btn variant="secondary" icon="printer-fill" id="btn-print-thermal-contract" class="contract-quick-print-btn" title="Imprimir comprobante corto para impresora térmica">Térmica rápida</x-btn>
-                        <x-btn variant="outline-danger" icon="file-earmark-pdf" id="btn-preview-pdf">PDF</x-btn>
+                        <x-print-menu :url="route('print.loan-contract', $loan)" :default="$printSizes['contract']" variant="success" icon="printer-fill">Imprimir contrato</x-print-menu>
+                        <x-btn variant="secondary" icon="pencil-square" :href="route('loans.contract.edit', $loan)">{{ $isReadOnly ? 'Ver firmas y adjuntos' : 'Personalizar, firmar y adjuntar' }}</x-btn>
                     </div>
                 </div>
-                <div class="small text-muted mb-3">
-                    <i class="bi bi-lightning-charge-fill text-warning me-1"></i>
-                    <strong>Documento Privado</strong> genera el contrato completo imprimible.
-                    <strong>Térmica rápida</strong> imprime un comprobante corto de 80mm.
-                </div>
-
-                <form action="{{ route('loans.contract.update', $loan) }}" method="POST" enctype="multipart/form-data">
-                    @csrf
-                    <textarea id="contract-content" name="content" class="form-control form-control-sm mb-3" rows="14" {{ $isReadOnly ? 'readonly' : '' }}>{{ old('content', $defaultContractContent) }}</textarea>
-
-                    <div class="row g-3">
-                        <div class="col-12">
-                            @if(!$isReadOnly)
-                                <label class="form-label small fw-semibold">Adjuntar documentos</label>
-                                <input type="file" name="attachments[]" class="form-control form-control-sm" multiple accept=".pdf,.jpg,.jpeg,.png">
-                            @endif
-                            @if($loan->contract?->attachments?->count())
-                                <div class="mt-2">
-                                    @foreach($loan->contract->attachments as $file)
-                                        <span class="badge bg-light text-dark border me-1">
-                                            <a href="{{ asset('storage/' . $file->file_path) }}" target="_blank">{{ $file->file_name }}</a>
-                                        </span>
-                                    @endforeach
-                                </div>
-                            @endif
-                        </div>
+                <x-callout tone="info" class="mb-3">
+                    El contrato usa la plantilla única de la empresa (<a href="{{ route('print-settings.edit', ['doc' => 'loan_contract']) }}">Plantillas de impresión</a>) con los datos de este préstamo.
+                    @if(trim((string) $contract?->body) !== '')<br><strong>Este préstamo tiene un texto personalizado.</strong>@endif
+                    @if($contract?->client_signature_path || $contract?->lender_signature_path)<br>Firmas guardadas: {{ collect([$contract->client_signature_path ? 'cliente' : null, $contract->lender_signature_path ? 'empresa' : null])->filter()->join(' y ') }}.@endif
+                </x-callout>
+                @if($contract?->attachments?->count())
+                    <div class="mb-2">
+                        <span class="fs-sm fw-semibold me-1">Adjuntos:</span>
+                        @foreach($contract->attachments as $file)
+                            <span class="badge bg-light text-dark border me-1"><a href="{{ asset('storage/' . $file->file_path) }}" target="_blank">{{ $file->file_name }}</a></span>
+                        @endforeach
                     </div>
-                    @if(!$isReadOnly)
-                        <x-btn type="submit" icon="save" class="mt-3">Guardar contrato</x-btn>
-                    @endif
-                </form>
-
-                <form id="contract-export-form" method="POST" target="_blank" class="d-none">
-                    @csrf
-                    <input type="hidden" name="content" id="contract-export-content">
-                </form>
+                @endif
+                @if(trim(strip_tags((string) $contract?->content)) !== '')
+                    <a href="{{ route('loans.contract.previous', $loan) }}" target="_blank" class="fs-sm"><i class="bi bi-clock-history"></i> Ver la versión anterior guardada del contrato</a>
+                @endif
             </div>
 
             {{-- ═══ Tab: Interés ═══ --}}
@@ -963,10 +704,12 @@
                                         </div>
                                     @endif
 
-                                    <input type="hidden" id="interest-template-{{ $ip->id }}" value="{{ $defaultInterestTemplateId ?? '' }}">
-                                    <div class="mb-2">
-                                        <x-btn variant="secondary" icon="printer-fill" class="interest-print-btn" data-card-id="interest-card-{{ $ip->id }}" data-template-select="interest-template-{{ $ip->id }}" title="80 mm · térmico">Imprimir ticket</x-btn>
-                                    </div>
+                                    @php $ipPayment = $loan->payments->where('payment_type', 'interest')->filter(fn ($p) => str_starts_with((string) $p->notes, 'Pago interés periodo #' . $ip->period_number . '.'))->sortByDesc('id')->first(); @endphp
+                                    @if($ipPayment)
+                                        <div class="mb-2">
+                                            <x-print-menu :url="route('print.receipt', ['loan-payment', $ipPayment->id])" :default="$printSizes['receipt']" icon="printer-fill">Imprimir recibo</x-print-menu>
+                                        </div>
+                                    @endif
 
                                     @if(!$isPaid && !$isTrashed)
                                         @if($isBlockedByOlderPending)
@@ -976,7 +719,7 @@
                                             </div>
                                         @endif
                                         @if(!$actionsLocked)
-                                        <form action="{{ route('loans.interest.store', $loan) }}" method="POST" enctype="multipart/form-data" class="mt-2 interest-payment-form" data-period-number="{{ $ip->period_number }}" data-template-select="interest-template-{{ $ip->id }}" data-card-id="interest-card-{{ $ip->id }}">
+                                        <form action="{{ route('loans.interest.store', $loan) }}" method="POST" enctype="multipart/form-data" class="mt-2 interest-payment-form" data-period-number="{{ $ip->period_number }}" data-card-id="interest-card-{{ $ip->id }}">
                                             @csrf
                                             <input type="hidden" name="from_context" value="{{ $fromContext }}">
                                             <input type="hidden" name="interest_payment_id" value="{{ $ip->id }}">
@@ -1009,8 +752,10 @@
                 <div class="d-flex justify-content-between align-items-center mb-3">
                     <h6 class="fw-bold mb-0"><i class="bi bi-arrow-down-circle text-mod me-1"></i> Amortización de capital</h6>
                     <div class="d-flex align-items-center gap-2">
-                        <input type="hidden" id="print-template-amortize" value="{{ $defaultAmortizeTemplateId ?? '' }}">
-                        <x-btn variant="secondary" icon="printer-fill" class="print-action-btn" data-action="amortize" data-template-select="print-template-amortize" title="80 mm · térmico">Imprimir ticket</x-btn>
+                        @php $lastAmortization = $loan->payments->where('payment_type', 'capital')->sortByDesc('id')->first(); @endphp
+                        @if($lastAmortization)
+                            <x-print-menu :url="route('print.receipt', ['loan-payment', $lastAmortization->id])" :default="$printSizes['receipt']" icon="printer-fill">Última amortización</x-print-menu>
+                        @endif
                     </div>
                 </div>
                 <div class="row g-3 mb-4">
@@ -1109,8 +854,9 @@
                 <div class="d-flex justify-content-between align-items-center mb-3">
                     <h6 class="fw-bold mb-0"><i class="bi bi-lock-fill text-danger me-1"></i> Liquidación</h6>
                     <div class="d-flex align-items-center gap-2">
-                        <input type="hidden" id="print-template-liquidate" value="{{ $defaultLiquidationTemplateId ?? '' }}">
-                        <x-btn variant="secondary" icon="printer-fill" class="print-action-btn" data-action="liquidate" data-template-select="print-template-liquidate" title="80 mm · térmico">Imprimir ticket</x-btn>
+                        @if($lastLiquidationPayment)
+                            <x-print-menu :url="route('print.receipt', ['loan-payment', $lastLiquidationPayment->id])" :default="$printSizes['receipt']" icon="printer-fill">Recibo de liquidación</x-print-menu>
+                        @endif
                     </div>
                 </div>
                 <div class="row g-3 mb-4">
@@ -1244,8 +990,10 @@
                 <div class="d-flex justify-content-between align-items-center mb-3">
                     <h6 class="fw-bold mb-0"><i class="bi bi-exclamation-triangle text-warning me-1"></i> Multa</h6>
                     <div class="d-flex align-items-center gap-2 flex-wrap justify-content-end">
-                        <input type="hidden" id="print-template-penalty" value="{{ $defaultPenaltyTemplateId ?? '' }}">
-                        <x-btn variant="secondary" icon="printer" class="print-action-btn" data-action="penalty" data-template-select="print-template-penalty">Imprimir</x-btn>
+                        @php $lastPenaltyPayment = $loan->payments->where('payment_type', 'penalty')->sortByDesc('id')->first(); @endphp
+                        @if($lastPenaltyPayment)
+                            <x-print-menu :url="route('print.receipt', ['loan-payment', $lastPenaltyPayment->id])" :default="$printSizes['receipt']" icon="printer-fill">Último pago de multa</x-print-menu>
+                        @endif
                     </div>
                 </div>
 
@@ -1526,50 +1274,10 @@
 @endif
 
 @push('scripts')
-@php
-    $contractTemplateCatalog = ($contractTemplates ?? collect())->map(function ($tpl) use ($loan) {
-        return [
-            'id' => (string) $tpl->id,
-            'name' => $tpl->name,
-            'paper_size' => $tpl->paper_size,
-            'content' => (string) $tpl->applyToLoan($loan),
-        ];
-    })->values();
-    $interestTemplateCatalog = ($interestPrintTemplates ?? collect())->map(function ($tpl) use ($loan) {
-        return [
-            'id' => (string) $tpl->id,
-            'name' => $tpl->name,
-            'paper_size' => $tpl->paper_size,
-            'content' => (string) $tpl->content,
-        ];
-    })->values();
-    $actionTemplateCatalog = ($loanActionTemplates ?? collect())->map(function ($tpl) use ($loan) {
-        return [
-            'id' => (string) $tpl->id,
-            'name' => $tpl->name,
-            'paper_size' => $tpl->paper_size,
-            'content' => (string) $tpl->content,
-        ];
-    })->values();
-@endphp
-<script src="https://cdn.jsdelivr.net/npm/summernote@0.8.20/dist/summernote-lite.min.js"></script>
 <script>
 $(function () {
-    const contractTemplateCatalog = @json($contractTemplateCatalog);
-    const interestTemplateCatalog = @json($interestTemplateCatalog);
-    const actionTemplateCatalog = @json($actionTemplateCatalog);
     const activeLoanTabFromServer = @json(session('activeLoanTab') ?: old('source_action'));
     const isReadOnlyReprintMode = @json($isReadOnlyReprintMode);
-    const liquidationRecord = {
-        amount: @json($lastLiquidationPayment?->amount),
-        capital: @json($lastLiquidationPayment?->capital),
-        interest: @json($lastLiquidationPayment?->interest),
-        paymentDate: @json(optional($lastLiquidationPayment?->payment_date)->format('Y-m-d')),
-        paymentMethod: @json($lastLiquidationPayment?->payment_method),
-        reference: @json($lastLiquidationPayment?->reference),
-        notes: @json($lastLiquidationPayment?->notes),
-    };
-
     function activateLoanActionTab(tabName) {
         const tabMap = {
             amortize: 'tab-amortize',
@@ -1590,508 +1298,6 @@ $(function () {
 
     if (activeLoanTabFromServer) {
         activateLoanActionTab(activeLoanTabFromServer);
-    }
-
-    // ── Summernote ──
-    const $editor = $('#contract-content');
-    if ($editor.length && typeof $editor.summernote === 'function') {
-        $editor.summernote({
-            placeholder: 'Redacta aquí el contrato...',
-            tabsize: 2,
-            height: 350,
-            toolbar: [
-                ['style', ['style']],
-                ['font', ['bold', 'italic', 'underline', 'strikethrough', 'clear']],
-                ['fontname', ['fontname']],
-                ['fontsize', ['fontsize']],
-                ['color', ['color']],
-                ['para', ['ul', 'ol', 'paragraph']],
-                ['table', ['table']],
-                ['insert', ['link', 'hr']],
-                ['view', ['codeview', 'help', 'fullscreen']],
-                ['history', ['undo', 'redo']]
-            ]
-        });
-    }
-
-    function getContractContent() {
-        if ($editor.length && typeof $editor.summernote === 'function') {
-            return $editor.summernote('code') || '';
-        }
-        return $editor.val() || '';
-    }
-
-    function submitContractExport(actionUrl) {
-        const form = document.getElementById('contract-export-form');
-        const contentInput = document.getElementById('contract-export-content');
-        if (!form || !contentInput) return;
-        contentInput.value = getContractContent();
-        form.action = actionUrl;
-        form.submit();
-    }
-
-    function getContractTemplateById(templateId) {
-        return contractTemplateCatalog.find(t => String(t.id) === String(templateId));
-    }
-
-    function buildThermalContractFallback() {
-        return `
-            <div class="fs-xs" style="text-align:center; font-family:Courier New, monospace; font-weight:700; color:#000;">
-                <strong class="fs-sm" style="font-weight:700;">{{ $loan->company?->name ?? '' }}</strong><br>
-                <strong class="fs-xs" style="font-weight:700;">{{ $loan->branch?->name ?? '' }}</strong><br>
-                @if($loan->branch?->phone)<strong class="fs-xs" style="font-weight:400;">{{ $loan->branch->phone }}</strong><br>@endif
-                <hr style="border:none; border-top:1px dashed #000; margin:6px 0; opacity:1;">
-                <strong class="fs-xs" style="font-weight:700;">COMPROBANTE DE PRESTAMO</strong><br>
-                <strong class="fs-xs" style="font-weight:700;">{{ now()->format('d/m/Y H:i') }}</strong>
-                <hr style="border:none; border-top:1px dashed #000; margin:6px 0; opacity:1;">
-            </div>
-            <table class="fs-xs" style="width:100%; font-family:Courier New, monospace; font-weight:700; color:#000; border-collapse:collapse;">
-                <tr><td style="padding:2px 0;"><strong>Prestamo:</strong></td><td style="padding:2px 0; text-align:right;"><strong>PR-{{ str_pad((string) $loan->numero, 5, '0', STR_PAD_LEFT) }}</strong></td></tr>
-                <tr><td style="padding:2px 0;"><strong>Cliente:</strong></td><td style="padding:2px 0; text-align:right;"><strong>{{ $loan->client?->name ?? '' }}</strong></td></tr>
-                <tr><td style="padding:2px 0;"><strong>Producto:</strong></td><td style="padding:2px 0; text-align:right;"><strong>{{ $loan->product?->name ?? '' }}</strong></td></tr>
-                <tr><td style="padding:2px 0;"><strong>Monto:</strong></td><td style="padding:2px 0; text-align:right;"><strong>{{ $currencySymbol }} {{ number_format((float) $loan->amount, 2) }}</strong></td></tr>
-                <tr><td style="padding:2px 0;"><strong>Periodo:</strong></td><td style="padding:2px 0; text-align:right;"><strong>{{ match ((string) ($loan->interest_period ?? 'monthly')) { 'monthly' => 'Mensual', 'quarterly' => 'Trimestral', 'semiannual' => 'Semestral', 'annual' => 'Anual', default => ucfirst((string) ($loan->interest_period ?? 'Mensual')) } }}</strong></td></tr>
-                <tr><td style="padding:2px 0;"><strong>Inicio:</strong></td><td style="padding:2px 0; text-align:right;"><strong>{{ $loan->start_date?->format('d/m/Y') ?? '' }}</strong></td></tr>
-                <tr><td style="border-top:1px dashed #000; padding:4px 0 2px;"><strong>Recojo:</strong></td><td style="border-top:1px dashed #000; padding:4px 0 2px; text-align:right;"><strong>{{ $currencySymbol }} {{ number_format($currentCapital + $unpaidInterest, 2) }}</strong></td></tr>
-            </table>
-            <hr style="border:none; border-top:1px dashed #000; margin:6px 0; opacity:1;">
-            <div class="fs-xs" style="text-align:center; font-family:Courier New, monospace; font-weight:700; color:#000;">
-                <strong>TODO RECOJO ES PERSONAL</strong><br>
-                <strong>CON EL CARNET DE IDENTIDAD.</strong>
-            </div>`;
-    }
-
-    function printThermalContract() {
-        openPrintWindowFromHtml(buildThermalContractFallback(), 'pequeno', 'Comprobante térmico', false);
-    }
-
-    $('#btn-preview-pdf').on('click', function () {
-        submitContractExport("{{ route('loans.contract.download.pdf', $loan) }}");
-    });
-
-    $('#btn-doc-privado-prestamo').on('click', function () {
-        openPrintWindowFromHtml(getContractContent(), 'grande', 'Documento Privado', false);
-    });
-
-    $('#btn-print-thermal-contract').on('click', function () {
-        printThermalContract();
-    });
-
-
-    function getPrintSizeStyles(templateType) {
-        if (templateType === 'pequeno') {
-            return {
-                page: '@page{size:80mm auto; margin:8px;}',
-                wrapper: 'max-width:80mm; margin:0 auto;'
-            };
-        }
-        if (templateType === 'mediano') {
-            return {
-                page: '@page{size:215.9mm 139.7mm; margin:10mm;}',
-                wrapper: 'max-width:215.9mm; min-height:139.7mm; margin:0 auto;'
-            };
-        }
-        return {
-            page: '@page{size:letter portrait; margin:0;}',
-            wrapper: 'max-width:215.9mm; padding:12mm; margin:0 auto;'
-        };
-    }
-
-    function formatMoney(value) {
-        const n = Number(value || 0);
-        return n.toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    }
-
-    function escapeHtml(value) {
-        return String(value ?? '')
-            .replace(/&/g, '&amp;')
-            .replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;')
-            .replace(/"/g, '&quot;')
-            .replace(/'/g, '&#39;');
-    }
-
-    function applyTemplatePlaceholders(templateHtml, placeholders) {
-        let rendered = String(templateHtml || '');
-        Object.entries(placeholders).forEach(([key, val]) => {
-            rendered = rendered.split(key).join(escapeHtml(val));
-        });
-        return rendered;
-    }
-
-    function token(name) {
-        return '{' + '{' + name + '}' + '}';
-    }
-
-    function buildCommonLoanPayload() {
-        return {
-            [token('cliente_nombre')]: '{{ $loan->client?->name ?? '' }}',
-            [token('cliente_cedula')]: '{{ $loan->client?->id_number ?? '' }}',
-            [token('cliente_telefono')]: '{{ $loan->client?->phone ?? '' }}',
-            [token('cliente_email')]: '{{ $loan->client?->email ?? '' }}',
-            [token('cliente_direccion')]: '{{ $loan->client?->address ?? '' }}',
-            [token('prestamo_id')]: 'PR-{{ str_pad((string) $loan->numero, 5, '0', STR_PAD_LEFT) }}',
-            [token('prestamo_monto')]: '{{ number_format((float) $loan->amount, 2) }}',
-            [token('prestamo_tasa')]: '{{ $loan->interest_rate }}%',
-            [token('prestamo_plazo')]: '{{ $loan->term_months }} meses',
-            [token('prestamo_cuota')]: '{{ number_format((float) $loan->monthly_payment, 2) }}',
-            [token('prestamo_total')]: '{{ number_format((float) $loan->total_to_pay, 2) }}',
-            [token('prestamo_saldo')]: '{{ number_format(max(0, (float) $loan->total_to_pay - (float) $loan->total_paid), 2) }}',
-            [token('empresa_nombre')]: '{{ $loan->company?->name ?? '' }}',
-            [token('sucursal_nombre')]: '{{ $loan->branch?->name ?? '' }}',
-            [token('sucursal_telefono')]: '{{ $loan->branch?->phone ?? '' }}',
-            [token('fecha_actual')]: new Date().toLocaleString('es-BO'),
-            [token('fecha_inicio')]: '{{ $loan->start_date?->format('d/m/Y') ?? '' }}',
-            [token('fecha_fin')]: '{{ $loan->end_date?->format('d/m/Y') ?? '' }}',
-        };
-    }
-
-    function openPrintWindowFromHtml(rawHtml, templateType, titleSuffix, showContextTitle = true) {
-        const printConfig = getPrintSizeStyles(templateType || 'grande');
-        const isThermal = (templateType || 'grande') === 'pequeno';
-        const printWin = window.open('', '_blank', 'width=900,height=700');
-        if (!printWin) return;
-
-        const contextTitle = showContextTitle
-            ? `<h5 class="mb-3">Préstamo PR-{{ str_pad((string) $loan->numero, 5, '0', STR_PAD_LEFT) }} — {{ $loan->client->name ?? '' }}${titleSuffix ? ' - ' + titleSuffix : ''}</h5>`
-            : '';
-
-        printWin.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8">
-            <title></title>
-            <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
-            <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-            <style>
-                body{padding:20px;font-size:${isThermal ? '12px' : '13px'};background:#fff;color:#000;-webkit-font-smoothing:none;-moz-osx-font-smoothing:auto;}
-                .print-wrapper{${printConfig.wrapper}}
-                ${printConfig.page}
-                ${isThermal ? `
-                .print-wrapper,*{color:#000!important;-webkit-text-fill-color:#000!important;text-shadow:none!important;box-shadow:none!important;}
-                .print-wrapper{font-family:"Courier New",monospace;line-height:1.28;}
-                .print-wrapper hr{border-top-color:#000!important;opacity:1!important;}
-                ` : ''}
-                @media print{
-                    body{padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
-                    .no-print{display:none!important;}
-                }
-            </style>
-        </head><body>
-            <div class="print-wrapper">
-                ${contextTitle}
-                ${rawHtml}
-            </div>
-            <script>window.onload=function(){window.print();}<\/script>
-        </body></html>`);
-        printWin.document.close();
-    }
-
-    function buildInterestPayload(cardEl, sourceEl) {
-        if (!cardEl) return null;
-
-        const amountInput = sourceEl ? sourceEl.querySelector('input[name="amount"]') : null;
-        const methodInput = sourceEl ? sourceEl.querySelector('select[name="payment_method"]') : null;
-        const referenceInput = sourceEl ? sourceEl.querySelector('input[name="reference"]') : null;
-
-        // If form exists use its value; otherwise fall back to remaining; if remaining = 0 (paid) use paidAmount
-        const remainingNum = Number(cardEl.dataset.remaining || 0);
-        const paidNum = Number(cardEl.dataset.paidAmount || 0);
-        const inputAmount = (amountInput && amountInput.value)
-            ? Number(amountInput.value)
-            : (remainingNum > 0 ? remainingNum : paidNum);
-
-        const paymentMethodRaw = methodInput && methodInput.value ? methodInput.value : (cardEl.dataset.paymentMethod || '');
-        const paymentMethod = paymentMethodRaw
-            ? paymentMethodRaw.charAt(0).toUpperCase() + paymentMethodRaw.slice(1)
-            : 'No especificado';
-
-        const paymentReference = referenceInput && referenceInput.value ? referenceInput.value : (cardEl.dataset.reference || '-');
-
-        return {
-            ...buildCommonLoanPayload(),
-            [token('interes_periodo')]: '#' + (cardEl.dataset.periodNumber || ''),
-            [token('interes_numero_periodo')]: cardEl.dataset.periodNumber || '',
-            [token('interes_fecha_inicio')]: cardEl.dataset.periodStart || '',
-            [token('interes_fecha_fin')]: cardEl.dataset.periodEnd || '',
-            [token('interes_fecha_vencimiento')]: cardEl.dataset.periodEnd || '',
-            [token('interes_estado')]: cardEl.dataset.status || '',
-            [token('interes_base_capital')]: '{{ $currencySymbol }} ' + formatMoney(cardEl.dataset.baseAmount || 0),
-            [token('interes_tasa')]: (cardEl.dataset.interestRate || '') + '%',
-            [token('interes_total_periodo')]: '{{ $currencySymbol }} ' + formatMoney(cardEl.dataset.interestAmount || 0),
-            [token('interes_pagado')]: '{{ $currencySymbol }} ' + formatMoney(cardEl.dataset.paidAmount || 0),
-            [token('interes_saldo')]: '{{ $currencySymbol }} ' + formatMoney(cardEl.dataset.remaining || 0),
-            [token('interes_pago_monto')]: '{{ $currencySymbol }} ' + formatMoney(inputAmount || 0),
-            [token('interes_pago_metodo')]: paymentMethod,
-            [token('interes_pago_referencia')]: paymentReference || '-',
-            [token('interes_pago_fecha')]: new Date().toLocaleString('es-BO'),
-        };
-    }
-
-    function getInterestTemplateById(templateId) {
-        return interestTemplateCatalog.find(t => String(t.id) === String(templateId));
-    }
-
-    function printInterestFromCard(cardEl, templateSelectEl, sourceEl) {
-        const payload = buildInterestPayload(cardEl, sourceEl);
-        if (!payload) return;
-
-        let templateHtml = `
-            <div class="border rounded p-3">
-                <h6 class="mb-3">Recibo de pago de interés</h6>
-                <div><strong>Préstamo:</strong> PR-{{ str_pad((string) $loan->numero, 5, '0', STR_PAD_LEFT) }}</div>
-                <div><strong>Cliente:</strong> {{ $loan->client?->name ?? '' }}</div>
-                <hr>
-                <div><strong>Periodo:</strong> ${token('interes_periodo')} (${token('interes_fecha_inicio')} - ${token('interes_fecha_fin')})</div>
-                <div><strong>Monto pagado:</strong> {{ $currencySymbol }} ${token('interes_pago_monto')}</div>
-                <div><strong>Método:</strong> ${token('interes_pago_metodo')}</div>
-                <div><strong>Referencia:</strong> ${token('interes_pago_referencia')}</div>
-                <div><strong>Fecha:</strong> ${token('interes_pago_fecha')}</div>
-            </div>`;
-        let templateType = 'pequeno';
-
-        if (templateSelectEl && templateSelectEl.value) {
-            const selected = getInterestTemplateById(templateSelectEl.value);
-            if (selected) {
-                templateHtml = selected.content || templateHtml;
-                templateType = selected.paper_size || 'pequeno';
-            }
-        }
-
-        const renderedHtml = applyTemplatePlaceholders(templateHtml, payload);
-        openPrintWindowFromHtml(renderedHtml, templateType, 'Pago de interés ' + (payload[token('interes_periodo')] || ''), false);
-    }
-
-    function ensureAmountForAction(action) {
-        if (action !== 'amortize' && action !== 'liquidate') return true;
-        if (action === 'liquidate' && isReadOnlyReprintMode) return true;
-
-        const form = document.querySelector(action === 'amortize' ? '#pane-amortize form' : '#pane-liquidate form');
-        const amountInput = form ? form.querySelector('input[name="amount"]') : null;
-        const amountValue = amountInput ? Number(amountInput.value || 0) : 0;
-
-        if (!amountInput || !Number.isFinite(amountValue) || amountValue <= 0) {
-            if (typeof Swal !== 'undefined') {
-                Swal.fire({
-                    icon: 'warning',
-                    title: 'Monto requerido',
-                    text: 'Debe ingresar un monto válido antes de imprimir.',
-                    timer: 2800,
-                    showConfirmButton: false,
-                    toast: true,
-                    position: 'top-end',
-                });
-            } else {
-                alert('Debe ingresar un monto válido antes de imprimir.');
-            }
-            if (amountInput) amountInput.focus();
-            return false;
-        }
-
-        return true;
-    }
-
-    // ── Build payloads for amortize / liquidate / penalty tabs ──
-    function buildAmortizePayload() {
-        const form = document.querySelector('#pane-amortize form');
-        const amountInput = form ? form.querySelector('input[name="amount"]') : null;
-        const methodSelect = form ? form.querySelector('select[name="payment_method"]') : null;
-        const referenceInput = form ? form.querySelector('input[name="reference"]') : null;
-        const dateInput = form ? form.querySelector('input[name="payment_date"]') : null;
-        const notesInput = form ? form.querySelector('input[name="notes"]') : null;
-        const amountNumber = amountInput && amountInput.value ? Number(amountInput.value) : 0;
-        const capitalBefore = Number('{{ number_format($currentCapital, 2, '.', '') }}');
-        const capitalAfter = Math.max(0, capitalBefore - amountNumber);
-
-        const paymentMethod = methodSelect && methodSelect.value
-            ? methodSelect.value.charAt(0).toUpperCase() + methodSelect.value.slice(1)
-            : 'No especificado';
-
-        return {
-            ...buildCommonLoanPayload(),
-            [token('amortizacion_monto')]: formatMoney(amountNumber),
-            [token('amortizacion_fecha')]: dateInput ? dateInput.value : new Date().toISOString().slice(0, 10),
-            [token('amortizacion_metodo')]: paymentMethod,
-            [token('amortizacion_referencia')]: referenceInput ? (referenceInput.value || '-') : '-',
-            [token('amortizacion_notas')]: notesInput ? (notesInput.value || '-') : '-',
-            [token('capital_vigente_antes')]: '{{ $currencySymbol }} ' + formatMoney(capitalBefore),
-            [token('capital_vigente_despues')]: '{{ $currencySymbol }} ' + formatMoney(capitalAfter),
-            [token('amortizacion_porcentaje')]: capitalBefore > 0 ? ((amountNumber / capitalBefore) * 100).toFixed(2) + '%' : '0.00%',
-            [token('prestamo_saldo')]: formatMoney(capitalAfter),
-            [token('capital_inicial')]: '{{ $currencySymbol }} {{ number_format((float) $loan->amount, 2) }}',
-            [token('capital_vigente')]: '{{ $currencySymbol }} {{ number_format($currentCapital, 2) }}',
-            [token('total_amortizado')]: '{{ $currencySymbol }} {{ number_format((float) $loan->amount - $currentCapital, 2) }}',
-        };
-    }
-
-    function buildLiquidatePayload() {
-        const form = document.querySelector('#pane-liquidate form');
-        const amountInput = form ? form.querySelector('input[name="amount"]') : null;
-        const methodSelect = form ? form.querySelector('select[name="payment_method"]') : null;
-        const referenceInput = form ? form.querySelector('input[name="reference"]') : null;
-        const dateInput = form ? form.querySelector('input[name="payment_date"]') : null;
-        const notesInput = form ? form.querySelector('input[name="notes"]') : null;
-
-        const recordAmount = Number(liquidationRecord.amount || 0);
-        const recordCapital = Number(liquidationRecord.capital || 0);
-        const recordInterest = Number(liquidationRecord.interest || 0);
-        const paymentMethod = methodSelect && methodSelect.value
-            ? methodSelect.value.charAt(0).toUpperCase() + methodSelect.value.slice(1)
-            : (liquidationRecord.paymentMethod
-                ? liquidationRecord.paymentMethod.charAt(0).toUpperCase() + liquidationRecord.paymentMethod.slice(1)
-                : 'No especificado');
-
-        const amountNumber = amountInput && amountInput.value
-            ? Number(amountInput.value)
-            : (recordAmount > 0 ? recordAmount : Number('{{ number_format($liquidationAmount, 2, '.', '') }}'));
-        const paymentDate = dateInput && dateInput.value
-            ? dateInput.value
-            : (liquidationRecord.paymentDate || new Date().toISOString().slice(0, 10));
-        const paymentReference = referenceInput && referenceInput.value
-            ? referenceInput.value
-            : (liquidationRecord.reference || '-');
-        const paymentNotes = notesInput && notesInput.value
-            ? notesInput.value
-            : (liquidationRecord.notes || '-');
-        const capitalValue = isReadOnlyReprintMode && recordCapital > 0
-            ? recordCapital
-            : Number('{{ number_format($currentCapital, 2, '.', '') }}');
-        const interestValue = isReadOnlyReprintMode && recordInterest > 0
-            ? recordInterest
-            : Number('{{ number_format($unpaidInterest, 2, '.', '') }}');
-        const liquidationTotalValue = recordAmount > 0
-            ? recordAmount
-            : Number('{{ number_format($liquidationAmount, 2, '.', '') }}');
-
-        return {
-            ...buildCommonLoanPayload(),
-            [token('liquidacion_monto')]: '{{ $currencySymbol }} ' + formatMoney(amountNumber),
-            [token('liquidacion_total')]: '{{ $currencySymbol }} ' + formatMoney(liquidationTotalValue),
-            [token('liquidacion_fecha')]: paymentDate,
-            [token('liquidacion_metodo')]: paymentMethod,
-            [token('liquidacion_referencia')]: paymentReference,
-            [token('liquidacion_notas')]: paymentNotes,
-            [token('liquidacion_capital_vigente')]: '{{ $currencySymbol }} ' + formatMoney(capitalValue),
-            [token('liquidacion_interes_pendiente')]: '{{ $currencySymbol }} ' + formatMoney(interestValue),
-            [token('liquidacion_multa')]: '{{ $currencySymbol }} {{ number_format((float) $loan->penalty_amount, 2) }}',
-            [token('prestamo_total')]: formatMoney(liquidationTotalValue),
-            [token('prestamo_saldo')]: formatMoney(liquidationTotalValue),
-            [token('capital_vigente')]: '{{ $currencySymbol }} ' + formatMoney(capitalValue),
-            [token('interes_pendiente')]: '{{ $currencySymbol }} ' + formatMoney(interestValue),
-            [token('multa_monto')]: '{{ $currencySymbol }} {{ number_format((float) $loan->penalty_amount, 2) }}',
-        };
-    }
-
-    function buildPenaltyPayload() {
-        return {
-            ...buildCommonLoanPayload(),
-            [token('multa_monto')]: '{{ $currencySymbol }} {{ number_format((float) $loan->penalty_amount, 2) }}',
-            [token('multa_estado')]: '{{ $loan->penalty_status }}',
-            [token('multa_tasa')]: '{{ $category?->penalty_rate ?? 0 }}%',
-            [token('multa_monto_fijo')]: '{{ $currencySymbol }} {{ number_format((float) ($category?->penalty_fixed_amount ?? 0), 2) }}',
-            [token('multa_dias_gracia')]: '{{ (int) ($category?->penalty_grace_days ?? 0) }}',
-            [token('prestamo_saldo')]: '{{ number_format($liquidationAmount, 2) }}',
-            [token('capital_vigente')]: '{{ $currencySymbol }} {{ number_format($currentCapital, 2) }}',
-            [token('interes_pendiente')]: '{{ $currencySymbol }} {{ number_format($unpaidInterest, 2) }}',
-            [token('liquidacion_total')]: '{{ $currencySymbol }} {{ number_format($liquidationAmount, 2) }}',
-        };
-    }
-
-    const actionPayloadBuilders = {
-        amortize:  { build: buildAmortizePayload,  title: 'Amortización' },
-        liquidate: { build: buildLiquidatePayload, title: 'Liquidación' },
-        penalty:   { build: buildPenaltyPayload,   title: 'Multa' },
-    };
-
-    const defaultFallbackTemplates = {
-        amortize: `<div class="border rounded p-3">
-            <h6 class="mb-3">Recibo de amortización</h6>
-            <div><strong>Préstamo:</strong> ${token('prestamo_id')}</div>
-            <div><strong>Cliente:</strong> ${token('cliente_nombre')}</div>
-            <hr>
-            <div><strong>Monto amortizado:</strong> {{ $currencySymbol }} ${token('amortizacion_monto')}</div>
-            <div><strong>Capital vigente:</strong> ${token('capital_vigente')}</div>
-            <div><strong>Método:</strong> ${token('amortizacion_metodo')}</div>
-            <div><strong>Referencia:</strong> ${token('amortizacion_referencia')}</div>
-            <div><strong>Fecha:</strong> ${token('fecha_actual')}</div>
-        </div>`,
-        liquidate: `<div class="border rounded p-3">
-            <h6 class="mb-3">Recibo de liquidación</h6>
-            <div><strong>Préstamo:</strong> ${token('prestamo_id')}</div>
-            <div><strong>Cliente:</strong> ${token('cliente_nombre')}</div>
-            <hr>
-            <div><strong>Capital vigente:</strong> ${token('liquidacion_capital_vigente')}</div>
-            <div><strong>Interés pendiente:</strong> ${token('liquidacion_interes_pendiente')}</div>
-            <div><strong>Multa:</strong> ${token('liquidacion_multa')}</div>
-            <div><strong>Total liquidación:</strong> ${token('liquidacion_total')}</div>
-            <div><strong>Monto pagado:</strong> ${token('liquidacion_monto')}</div>
-            <div><strong>Método:</strong> ${token('liquidacion_metodo')}</div>
-            <div><strong>Referencia:</strong> ${token('liquidacion_referencia')}</div>
-            <div><strong>Fecha:</strong> ${token('fecha_actual')}</div>
-        </div>`,
-        penalty: `<div class="border rounded p-3">
-            <h6 class="mb-3">Detalle de multa</h6>
-            <div><strong>Préstamo:</strong> ${token('prestamo_id')}</div>
-            <div><strong>Cliente:</strong> ${token('cliente_nombre')}</div>
-            <hr>
-            <div><strong>Estado:</strong> ${token('multa_estado')}</div>
-            <div><strong>Multa aplicada:</strong> ${token('multa_monto')}</div>
-            <div><strong>Capital vigente:</strong> ${token('capital_vigente')}</div>
-            <div><strong>Total liquidación:</strong> ${token('liquidacion_total')}</div>
-            <div><strong>Fecha:</strong> ${token('fecha_actual')}</div>
-        </div>`,
-    };
-
-    function printActionTab(action, templateSelectEl) {
-        const config = actionPayloadBuilders[action];
-        if (!config) return;
-
-        const payload = config.build();
-        let templateHtml = defaultFallbackTemplates[action] || '';
-        let templateType = 'pequeno';
-
-        if (templateSelectEl && templateSelectEl.value) {
-            const selected = actionTemplateCatalog.find(t => String(t.id) === String(templateSelectEl.value));
-            if (selected) {
-                templateHtml = selected.content || templateHtml;
-                templateType = selected.paper_size || 'pequeno';
-            }
-        }
-
-        const renderedHtml = applyTemplatePlaceholders(templateHtml, payload);
-        openPrintWindowFromHtml(renderedHtml, templateType, config.title, false);
-    }
-
-    // ── Print action buttons (amortize / liquidate / penalty) ──
-    document.querySelectorAll('.print-action-btn').forEach(btn => {
-        btn.addEventListener('click', function () {
-            const action = this.dataset.action;
-            if (!ensureAmountForAction(action)) return;
-            const templateSelectId = this.dataset.templateSelect;
-            const templateSelect = templateSelectId ? document.getElementById(templateSelectId) : null;
-            printActionTab(action, templateSelect);
-        });
-    });
-
-    const amortizeForm = document.querySelector('#pane-amortize form[action*="/amortize"]');
-    if (amortizeForm) {
-        amortizeForm.addEventListener('submit', function (e) {
-            if (!ensureAmountForAction('amortize')) {
-                e.preventDefault();
-                return;
-            }
-            const templateSelect = document.getElementById('print-template-amortize');
-            printActionTab('amortize', templateSelect);
-        });
-    }
-
-    const liquidateForm = document.querySelector('#pane-liquidate form[action*="/liquidate"]');
-    if (liquidateForm) {
-        liquidateForm.addEventListener('submit', function (e) {
-            if (!ensureAmountForAction('liquidate')) {
-                e.preventDefault();
-                return;
-            }
-            const templateSelect = document.getElementById('print-template-liquidate');
-            printActionTab('liquidate', templateSelect);
-        });
     }
 
     document.querySelectorAll('.interest-payment-form').forEach(form => {
@@ -2138,14 +1344,6 @@ $(function () {
                 showSelectedFile(files[0]);
             });
         }
-
-        form.addEventListener('submit', function () {
-            const templateSelectId = form.dataset.templateSelect;
-            const templateSelect = templateSelectId ? document.getElementById(templateSelectId) : null;
-            const cardId = form.dataset.cardId;
-            const cardEl = cardId ? document.getElementById(cardId) : form.closest('.interest-period-card');
-            printInterestFromCard(cardEl, templateSelect, form);
-        });
     });
 
     /* ── Receipt visibility by payment method ── */
@@ -2208,17 +1406,6 @@ $(function () {
             form.querySelector('.interest-receipt-wrap'),
             null, null, null
         );
-    });
-
-    document.querySelectorAll('.interest-print-btn').forEach(btn => {
-        btn.addEventListener('click', function () {
-            const cardId = this.dataset.cardId;
-            const templateSelectId = this.dataset.templateSelect;
-            const cardEl = cardId ? document.getElementById(cardId) : null;
-            const templateSelect = templateSelectId ? document.getElementById(templateSelectId) : null;
-            const sourceForm = cardEl ? cardEl.querySelector('.interest-payment-form') : null;
-            printInterestFromCard(cardEl, templateSelect, sourceForm);
-        });
     });
 
 });

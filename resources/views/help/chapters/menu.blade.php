@@ -10,10 +10,12 @@
     <tr><td class="menu">Compras</td><td>Comprar productos a personas.</td><td>Compras</td></tr>
     <tr><td class="menu">Ventas</td><td>Vender productos al contado o a crédito; cuotas y devoluciones.</td><td>Ventas</td></tr>
     <tr><td class="menu">Catálogos</td><td>Páginas de productos para compartir con clientes.</td><td>Catálogos</td></tr>
-    <tr><td class="menu">Plantillas</td><td>Textos de contratos, recibos y otros documentos.</td><td>Administración</td></tr>
+    <tr><td class="menu">Plantillas de impresión</td><td>Textos de contratos y recibos (un diseño único en ticket, media carta y carta).</td><td>Configuración</td></tr>
     <tr><td class="menu">Movimientos</td><td>Ingresos, egresos y cierres de caja.</td><td>Movimientos y reportes</td></tr>
     <tr><td class="menu">Reportes</td><td>Reportes de préstamos, pagos, clientes y almacenes; exportación.</td><td>Movimientos y reportes</td></tr>
-    <tr><td class="menu">Capital</td><td>Aportes y retiros del propietario.</td><td>Capital</td></tr>
+    <tr><td class="menu">Gastos</td><td>Gastos por tipo; salen de una cuenta o de la caja.</td><td>Finanzas</td></tr>
+    <tr><td class="menu">Cuentas</td><td>Capital, bancos y caja chica, con su extracto.</td><td>Finanzas</td></tr>
+    <tr><td class="menu">Mi empresa</td><td>Datos, logo, moneda, tasa máxima y plan contratado.</td><td>Configuración</td></tr>
 </table>
 
 <h3>Menú de administración</h3>

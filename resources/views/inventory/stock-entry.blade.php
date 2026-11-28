@@ -4,7 +4,7 @@
 
 @php
     // Diseño de campos por categoría (igual que en el préstamo): 1 vehículo, 2 joya, 3 garrafa; el resto, artículo.
-    $layoutOf = fn ($id) => in_array((int) $id, [1, 2, 3], true) ? (string) (int) $id : '4';
+    $layoutOf = fn ($id) => (string) \App\Models\CreditCategory::layoutFor($id);
     $oldBranch = (string) old('branch_id', $defaultBranchId ?: '');
     $oldCategory = (string) old('credit_category_id');
     $hasErr = fn (array $fields) => collect($fields)->contains(fn ($f) => $errors->has($f));

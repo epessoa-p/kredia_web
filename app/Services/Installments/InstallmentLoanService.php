@@ -493,8 +493,30 @@ class InstallmentLoanService
                 'max_days_late' => (int) ($pending->map->daysLate()->max() ?? 0),
                 'outstanding' => round($pending->sum(fn (LoanInstallment $i) => $i->pendingTotal()), 2),
                 'installment_amount' => (float) $loan->installment_amount,
+                // Enlace para escribirle por WhatsApp con el recordatorio ya armado (no necesita configuración).
+                'whatsapp_url' => $this->whatsappLink($loan, $due),
             ];
         })->sortBy([['route_position', 'asc'], ['max_days_late', 'desc']])->values();
+    }
+
+    private function whatsappLink(Loan $loan, $due): ?string
+    {
+        if (!$loan->client?->phone || $due->isEmpty()) {
+            return null;
+        }
+
+        $company = $loan->company ?? \App\Models\Company::find($loan->company_id);
+        $reminders = app(\App\Services\Notifications\PaymentReminderService::class);
+        $whatsapp = app(\App\Services\Notifications\WhatsAppService::class);
+        $oldest = $due->sortBy('due_date')->first()->due_date;
+        $amount = \App\Support\Currency::format($due->sum(fn (LoanInstallment $i) => $i->pendingTotal()), $company);
+        $type = $oldest->lt(today()) ? 'overdue' : 'due_today';
+
+        return $whatsapp->chatLink(
+            $loan->client->phone,
+            $reminders->preview($type, [$loan->client->name, $amount, $oldest->format('d/m/Y'), $company?->name ?? '']),
+            (string) $whatsapp->settings($company)['country_code'],
+        );
     }
 
     /* ── Internos ──────────────────────────────────────────────── */

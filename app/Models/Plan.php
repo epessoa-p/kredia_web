@@ -20,7 +20,7 @@ class Plan extends Model
         'sales' => 'Ventas',
         'purchases' => 'Compras',
         'catalogs' => 'Catálogos públicos',
-        'capital' => 'Capital',
+        'finance' => 'Finanzas: cuentas (capital, bancos), transferencias y proveedores',
         'notifications' => 'Notificaciones y recordatorios',
         'mobile_app' => 'App móvil',
     ];
@@ -42,7 +42,10 @@ class Plan extends Model
         'purchases' => 'purchases',
         'sales' => 'sales',
         'catalogs' => 'catalogs',
-        'capital' => 'capital',
+        // Cuentas y proveedores. Gastos y categorías de gasto son núcleo (salen también de la caja).
+        'accounts' => 'finance',
+        'account-movements' => 'finance',
+        'suppliers' => 'finance',
     ];
 
     /** Recursos con tope por plan → columna. */

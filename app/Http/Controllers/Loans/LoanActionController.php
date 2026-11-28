@@ -46,7 +46,8 @@ class LoanActionController extends Controller
 
         return redirect()
             ->route('loans.show', $this->loanShowRouteParams($loan, $request))
-            ->with('success', 'Pago de interés registrado correctamente.');
+            ->with('success', 'Pago de interés registrado correctamente.')
+            ->with('print_payment_id', $this->lastPaymentId($loan));
     }
 
     /**
@@ -78,6 +79,7 @@ class LoanActionController extends Controller
         return redirect()
             ->route('loans.show', $this->loanShowRouteParams($loan, $request))
             ->with('success', 'Pago de multa registrado correctamente.')
+            ->with('print_payment_id', $this->lastPaymentId($loan))
             ->with('activeLoanTab', 'penalty');
     }
 
@@ -102,6 +104,7 @@ class LoanActionController extends Controller
 
             return redirect()->route('loans.show', $this->loanShowRouteParams($loan, $request))
                 ->with('success', 'Amortización registrada. Nuevo capital: ' . \App\Support\Currency::format($capitalAfter, $loan->company))
+                ->with('print_payment_id', $this->lastPaymentId($loan))
                 ->with('activeLoanTab', 'amortize');
         } catch (ValidationException $exception) {
             return back()
@@ -146,6 +149,7 @@ class LoanActionController extends Controller
 
             return redirect()->route('loans.show', $this->loanShowRouteParams($loan, $request))
                 ->with('success', 'Préstamo liquidado correctamente.')
+                ->with('print_payment_id', $this->lastPaymentId($loan))
                 ->with('activeLoanTab', 'liquidate');
         } catch (ValidationException $exception) {
             return back()
@@ -241,6 +245,12 @@ class LoanActionController extends Controller
         if (!auth()->user()->is_super_admin && $loan->company_id !== auth()->user()->getCurrentCompany()?->id) {
             abort(403);
         }
+    }
+
+    /** Último pago que registró este usuario en el préstamo (para ofrecer su recibo al volver). */
+    protected function lastPaymentId(Loan $loan): ?int
+    {
+        return \App\Models\LoanPayment::where('loan_id', $loan->id)->where('registered_by', auth()->id())->latest('id')->value('id');
     }
 
     protected function loanShowRouteParams(Loan $loan, Request $request): array

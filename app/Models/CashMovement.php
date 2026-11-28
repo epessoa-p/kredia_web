@@ -28,6 +28,7 @@ class CashMovement extends Model
         'user_id',
         'type',
         'category',
+        'expense_type_id',
         'amount',
         'reference_type',
         'reference_id',
@@ -104,6 +105,7 @@ class CashMovement extends Model
             Sale::class => $code('VE-'),
             Purchase::class => $code('CO-'),
             Personal::class => $ref?->full_name ?? ('Personal #' . $this->reference_id),
+            Expense::class => $ref?->number ?? ('Gasto #' . $this->reference_id),
             CashRegisterSession::class => null,
             default => '#' . $this->reference_id,
         };
@@ -130,6 +132,7 @@ class CashMovement extends Model
             'staff_payment'     => 'Pago a personal',
             'operating_expense' => 'Otro gasto operativo',
             'loan_deletion'     => 'Reversión préstamo eliminado',
+            'expense_cancellation' => 'Anulación de gasto',
             'purchase_deletion' => 'Reversión compra eliminada',
             default => ucfirst(str_replace('_', ' ', $this->category)),
         };
